@@ -72,14 +72,71 @@ public sealed class ModKitCompositionTests
         using var compositor = new ModKitComposition(data);
         using var frame = compositor.Render(recipe, 0);
         using var pixels = frame.GetPixels();
-        Assert.Equal(0, pixels.GetArea(1, 0, 1, 1)![3]);
+        Assert.Equal(new byte[] { 255, 0, 0, 0 }, pixels.GetArea(1, 0, 1, 1)!);
         Assert.Equal(new byte[] { 255, 0, 0, 128 }, pixels.GetArea(2, 0, 1, 1)!);
+        Assert.Equal(0, pixels.GetArea(0, 0, 1, 1)![3]);
 
         File.WriteAllText(mask, """
             <svg xmlns="http://www.w3.org/2000/svg" width="3" height="1"/>
             """);
         var error = Assert.Throws<InvalidDataException>(() => compositor.Render(recipe, 0));
         Assert.Contains("Alpha mask 'plate.svg' must match the cropped layer's 2×1 size", error.Message);
+    }
+
+    [Fact]
+    public void AlphaMaskPreservesTransparentRgbAcrossAtlasPackingForSeamlessBilinearBlending()
+    {
+        using var temp = new ModKitAreaTests.AreaTestDirectory();
+        using var data = UndertaleData.CreateNew();
+        const byte r = 150, g = 155, b = 148;
+        string donor = temp.PathFor("silo-donor.png");
+        using (var image = new MagickImage(MagickColor.FromRgba(r, g, b, 255), 380, 106))
+            image.Write(donor);
+        ModKitSpriteImporter.ImportAll(data, [new("spr_silo", donor, 1, null, false, false)]);
+
+        string siloDir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "examples", "modkit", "silo"));
+        string package = temp.Package("""
+            {"id":"kit","name":"Rim Seam Test","sprites":[{"key":"rim","width":380,"height":106,
+              "compose":[{"from":"spr_silo","alphaMask":"rim-mask.svg"}]}]}
+            """);
+        File.Copy(Path.Combine(siloDir, "parts", "rim-mask.svg"), Path.Combine(package, "rim-mask.svg"));
+
+        var loaded = ModKitPackage.Load(package);
+        ModKitBuilder.Apply(data, loaded);
+        var item = data.Sprites.ByName("jmk_kit_recipe_rim")!.Textures[0].Texture;
+        using var atlas = item.TexturePage.TextureData.Image.GetMagickImage();
+        atlas.Crop(new MagickGeometry(item.SourceX, item.SourceY, item.SourceWidth, item.SourceHeight));
+        atlas.ResetPage();
+        atlas.ColorType = ColorType.TrueColorAlpha;
+        using var pixels = atlas.GetPixels();
+        byte[] rgba = pixels.GetArea(0, 0, atlas.Width, atlas.Height)!;
+        int transparentCount = 0;
+        for (int i = 0; i < rgba.Length; i += 4)
+        {
+            Assert.Equal(r, rgba[i]);
+            Assert.Equal(g, rgba[i + 1]);
+            Assert.Equal(b, rgba[i + 2]);
+            if (rgba[i + 3] == 0) transparentCount++;
+        }
+        Assert.True(transparentCount > 0);
+        // Verify a 0.5-texel vertical bilinear blend over the identical body produces zero darkening.
+        int w = (int)atlas.Width, h = (int)atlas.Height;
+        for (int y = 0; y < h - 1; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int i0 = 4 * (y * w + x);
+                int i1 = 4 * ((y + 1) * w + x);
+                double sr = 0.5 * (rgba[i0] + rgba[i1]);
+                double sg = 0.5 * (rgba[i0 + 1] + rgba[i1 + 1]);
+                double sb = 0.5 * (rgba[i0 + 2] + rgba[i1 + 2]);
+                double sa = 0.5 * (rgba[i0 + 3] + rgba[i1 + 3]) / 255.0;
+                Assert.Equal(r, sr * sa + r * (1 - sa), precision: 6);
+                Assert.Equal(g, sg * sa + g * (1 - sa), precision: 6);
+                Assert.Equal(b, sb * sa + b * (1 - sa), precision: 6);
+            }
+        }
     }
 
     [Fact]
