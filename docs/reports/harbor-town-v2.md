@@ -108,3 +108,32 @@ in-game runs did not reach NewWorld. Diagnostic captures and the latest personal
   - `dotnet build -c Release`: `Build succeeded. 6 Warning(s), 0 Error(s)` (the 6 warnings are pre-existing `NU1903`
     on `external/UndertaleModTool/Underanalyzer`; 0 warnings in our projects).
   - `dotnet test tests/Jamm.Core.Tests -c Release --no-build`: `Passed! - Failed: 0, Passed: 708, Skipped: 19, Total: 727, Duration: 40 s`.
+
+## Dock art fixes
+
+- Moved Research Station onto solid grass left of the Lighthouse (`harbor_offset[3] = -310` instead of `173`, keeping
+  Lighthouse at `-190`, Aquarium at `-68`, and Golden Cat Statue at `+55`). All four buildings and all five donation
+  decorations sit strictly left of `x + 120` with positive gaps at both level 100 (`scale = 1.0`) and the asymptotic
+  max scale (`1.12`).
+- Updated `areas[0]` (`dock`) in `jamm-mod.json` from `x: 518, w: 422, piece.x: 222` to `x: 320, w: 540, piece.x: 420`
+  (preserving the harbor object at room position `(740, 1155)` while covering `x - 420 .. x + 120`).
+- Centered the draw/aquarium-refresh visibility range on the town (`abs((x - 145) - Camera.x)` with threshold `900`),
+  widened `harbor_near` in `hooks/step.gml` to `abs(Girl.x - (x - 135)) < 285` (`x - 420 .. x + 150`), and centered the
+  `HarborScene.cs` closed-menu town/tier camera on `harbor_instance.x - 145` so the whole town (`x - 409 .. x + 114`)
+  is framed in view.
+- Fixed Research Station roof parts and colour strength: removed the floating `parts/lantern.svg` box at all stages,
+  placed `parts/dish.svg` behind `spr_landscape4` with a solid 30 px filled mast extending into the roof ridge at every
+  built stage (1–4), grounded every stage flush at `y + h = 123`, and remapped `paletteMap` from `#728b80`/`#a6c0a4` to
+  `#938a66`/`#e7d9a4` for stronger contrast against the dark background tower (`#3a7058`), bright hills, and grass.
+- Fixed floating donation decorations: ImageMagick's `Msvg` renderer drops `fill="none"` stroke-only lines (which hid
+  the flag pole and dish mast). Rewrote `parts/flag.svg` (`22×34`, origin `[5, 33]`) and `parts/dish.svg` (`38×44`)
+  using solid filled primitives only, added freestanding `parts/lantern-post.svg` (`24×34`, origin `[12, 33]`) for the
+  `lantern` sprite (leaving `parts/lantern.svg` unchanged for the Lighthouse), and placed all flags and lanterns flush
+  at ground `y` (`x - 406`, `x - 378`, `x - 248`, `x + 7`, `x + 99`) clear of every building.
+- Extended `tests/Jamm.Core.Tests/HarborTownTests.cs` to verify the updated bench camera, `dock` bounds and placement
+  invariants, non-overlapping spans at scales `1.0` and `1.12`, Research Station layer order/palette/grounding, and
+  pixel-level continuous pole/mast rendering through `ModKitComposition`.
+- Verification (no in-game run performed in this task):
+  - `dotnet build -c Release`: `Build succeeded. 6 Warning(s), 0 Error(s)` (the 6 warnings are pre-existing `NU1903`
+    on `external/UndertaleModTool/Underanalyzer`; 0 warnings in our projects).
+  - `dotnet test tests/Jamm.Core.Tests -c Release --no-build`: `Passed! - Failed: 0, Passed: 710, Skipped: 19, Total: 729, Duration: 1 m 1 s`.

@@ -280,8 +280,125 @@ public sealed class HarborTownTests
         Assert.Contains("harbor_menu_empty.png", beginStep);
         Assert.Contains("harbor_rows_written", beginStep);
         Assert.Contains("harbor_rows_written", drawGuiEnd);
-        Assert.Contains("harbor_instance.x - 5", endStep);
+        Assert.Contains("harbor_instance.x - 145", endStep);
         Assert.Contains("harbor_show_menu", endStep);
+    }
+
+    [Fact]
+    public void DockLayoutKeepsBuildingsAndDecorationsOnGrassWithoutOverlap()
+    {
+        var package = ModKitPackage.Load(Package);
+        var dock = Assert.Single(package.Areas, area => area.Id == "dock");
+        var harborPiece = Assert.Single(dock.Pieces);
+        int harborX = dock.Bounds.X + harborPiece.X;
+        int harborY = dock.Bounds.Y + harborPiece.Y;
+        Assert.Equal(740, harborX);
+        Assert.Equal(1155, harborY);
+        Assert.True(dock.Bounds.Right - harborX <= 120);
+
+        string create = File.ReadAllText(Path.Combine(Package, "hooks/create.gml"));
+        string draw = File.ReadAllText(Path.Combine(Package, "hooks/draw.gml"));
+        string step = File.ReadAllText(Path.Combine(Package, "hooks/step.gml"));
+        Assert.Contains("harbor_offset[0] = -190;", create);
+        Assert.Contains("harbor_offset[1] = -68;", create);
+        Assert.Contains("harbor_offset[2] = 55;", create);
+        Assert.Contains("harbor_offset[3] = -310;", create);
+        Assert.Contains("abs(Girl.x - (x - 135)) < 285", step);
+        Assert.Contains("abs((x - 145) - Camera.x) > 900", draw);
+        Assert.Contains("abs((x - 145) - Camera.x) < 900", step);
+
+        // Donation decorations draw flush on ground y and match the sprite geometry.
+        Assert.Contains("draw_sprite(jmk_harbor_town_recipe_flag, 0, x - 248, y);", draw);
+        Assert.Contains("draw_sprite(jmk_harbor_town_recipe_flag, 0, x + 99, y);", draw);
+        Assert.Contains("draw_sprite(jmk_harbor_town_recipe_flag, 0, x - 406, y);", draw);
+        Assert.Contains("draw_sprite(jmk_harbor_town_recipe_lantern, 0, x - 378, y);", draw);
+        Assert.Contains("draw_sprite(jmk_harbor_town_recipe_lantern, 0, x + 7, y);", draw);
+
+        foreach (double scale in new[] { 1.0, 1.12 })
+        {
+            var spans = new (string Name, double Left, double Right)[]
+            {
+                ("flag_left", -406 - 3, -406 + 15),
+                ("lantern_left", -378 - 8, -378 + 8),
+                ("research", -310 - 48 * scale, -310 + 48 * scale),
+                ("flag_mid", -248 - 3, -248 + 15),
+                ("lighthouse", -190 - 32 * scale, -190 + 33 * scale),
+                ("aquarium", -68 - 57 * scale, -68 + 57 * scale),
+                ("lantern_mid", 7 - 8, 7 + 8),
+                ("statue", 55 - 33 * scale, 55 + 34 * scale),
+                ("flag_right", 99 - 3, 99 + 15)
+            }.OrderBy(item => item.Left).ToArray();
+
+            for (int i = 0; i < spans.Length; i++)
+            {
+                Assert.True(spans[i].Left >= dock.Bounds.X - harborX,
+                    $"{spans[i].Name} extends left of dock bounds at scale {scale}");
+                Assert.True(spans[i].Right <= 120,
+                    $"{spans[i].Name} extends past x + 120 at scale {scale}");
+                if (i > 0)
+                    Assert.True(spans[i].Left > spans[i - 1].Right,
+                        $"{spans[i - 1].Name} overlaps {spans[i].Name} at scale {scale}");
+            }
+        }
+    }
+
+    [Fact]
+    public void ResearchRecipeAndDecorationSvgsRenderSolidSupportsWithoutFloatingParts()
+    {
+        var package = ModKitPackage.Load(Package);
+        var research = Assert.Single(package.Sprites, sprite => sprite.Key == "research");
+        Assert.Equal(5, research.Frames.Count);
+        for (int stage = 1; stage <= 4; stage++)
+        {
+            var layers = research.Frames[stage];
+            Assert.Equal(2, layers.Count);
+            Assert.EndsWith("parts/dish.svg", layers[0].File?.Replace('\\', '/'));
+            Assert.Equal("spr_landscape4", layers[1].From);
+            Assert.DoesNotContain(layers, layer => layer.File?.EndsWith("lantern.svg", StringComparison.Ordinal) == true);
+            Assert.Equal(0x938a66, layers[1].PaletteMap[0x3b6f58]);
+            Assert.Equal(0xe7d9a4, layers[1].PaletteMap[0x4e7e6a]);
+            Assert.True(layers[1].Y + Math.Round(layers[1].Crop!.H * layers[1].ScaleY) <= 123);
+        }
+
+        // ImageMagick's Msvg renderer drops fill="none" stroke-only lines; every support must be filled.
+        foreach (string svgName in new[] { "flag.svg", "dish.svg", "lantern-post.svg" })
+        {
+            string svg = File.ReadAllText(Path.Combine(Package, "parts", svgName));
+            Assert.DoesNotContain("fill=\"none\"", svg);
+        }
+
+        using var data = UndertaleData.CreateNew();
+        using var compositor = new ModKitComposition(data);
+        var flag = Assert.Single(package.Sprites, sprite => sprite.Key == "flag");
+        var lantern = Assert.Single(package.Sprites, sprite => sprite.Key == "lantern");
+        Assert.Equal([5, 33], flag.Origin!);
+        Assert.Equal([12, 33], lantern.Origin!);
+
+        using (var renderedFlag = compositor.Render(flag, 0))
+        using (var pixels = renderedFlag.GetPixels())
+        {
+            // Pole runs continuously from banner bottom to ground base.
+            for (int y = 16; y <= 33; y++)
+                Assert.True(pixels.GetArea(5, y, 1, 1)![3] > 200, $"Flag pole gap at y={y}");
+        }
+
+        using (var renderedLantern = compositor.Render(lantern, 0))
+        using (var pixels = renderedLantern.GetPixels())
+        {
+            // Post runs continuously from lantern head to ground base.
+            for (int y = 16; y <= 33; y++)
+                Assert.True(pixels.GetArea(12, y, 1, 1)![3] > 200, $"Lantern post gap at y={y}");
+        }
+
+        // Verify dish mast renders continuously all the way to its bottom edge.
+        var dishSprite = new ModKitSprite("dish_check", 38, 44, [19, 43],
+            [[new ModKitSpriteLayer(null, Path.Combine(Package, "parts/dish.svg"), 0, null, 0, 0, 1, 1, 0, "none", null, 0, new Dictionary<int, int>(), 1, 0)]]);
+        using (var renderedDish = compositor.Render(dishSprite, 0))
+        using (var pixels = renderedDish.GetPixels())
+        {
+            for (int y = 20; y <= 43; y++)
+                Assert.True(pixels.GetArea(19, y, 1, 1)![3] > 200, $"Dish mast gap at y={y}");
+        }
     }
 
     private static UndertaleData CreateSyntheticHarborData(bool placeHarborInNewWorld)

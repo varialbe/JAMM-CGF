@@ -1,4 +1,4 @@
-if (view_current != 0 || abs(x - Camera.x) > 850) exit;
+if (view_current != 0 || abs((x - 145) - Camera.x) > 900) exit;
 
 for (var i = 0; i < 4; i += 1)
 {
@@ -49,18 +49,18 @@ for (var i = 0; i < 4; i += 1)
     }
 }
 
-// Each patron tier adds small, non-solid dock decorations made from local recipe art.
+// Each patron tier adds small, non-solid dock decorations standing on the grass.
 if (harbor_donated >= 1000000)
-    draw_sprite(jmk_harbor_town_recipe_flag, 0, x - 238, y - 1);
+    draw_sprite(jmk_harbor_town_recipe_flag, 0, x - 248, y);
 if (harbor_donated >= 1000000000)
 {
-    draw_sprite(jmk_harbor_town_recipe_flag, 0, x + 257, y - 2);
-    draw_sprite(jmk_harbor_town_recipe_flag, 0, x - 265, y - 1);
+    draw_sprite(jmk_harbor_town_recipe_flag, 0, x + 99, y);
+    draw_sprite(jmk_harbor_town_recipe_flag, 0, x - 406, y);
 }
 if (harbor_donated >= 1000000000000)
 {
-    draw_sprite(jmk_harbor_town_recipe_lantern, 0, x - 250, y - 6);
-    draw_sprite(jmk_harbor_town_recipe_lantern, 0, x + 255, y - 6);
+    draw_sprite(jmk_harbor_town_recipe_lantern, 0, x - 378, y);
+    draw_sprite(jmk_harbor_town_recipe_lantern, 0, x + 7, y);
 }
 
 var sign_x = x + 53;
