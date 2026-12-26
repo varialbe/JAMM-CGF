@@ -58,14 +58,26 @@ public sealed class RealFileBuiltinsTests
 
                 IReadOnlyList<AssetLiteralFinding> findings = AssetLiteralAudit.Analyze(original, mod);
                 if (id == "harbor-town")
-                    Assert.Equal(3, findings.Count(f => f.Code == "gml_Object_jmk_harbor_town_object_harbor_Create_0"
+                    Assert.Equal(4, findings.Count(f => f.Code == "gml_Object_jmk_harbor_town_object_harbor_Create_0"
                         && f.Container == "harbor_sprite" && f.CandidateFamilies.Contains("sprites", StringComparer.Ordinal)));
             }
+
+            string oceanArchive = Path.Combine(tempPath, "endless-ocean.win");
+            RecipePackage.Build(Path.Combine(examplesRoot, "endless-ocean"), basePath, oceanArchive);
+            using (var ocean = GameFileLoader.Load(oceanArchive))
+                patches.Add(new(PatchBuilder.Create(original, ocean, "Endless Ocean"), oceanArchive));
+            exampleArchives.Add(oceanArchive);
 
             string composedPath = Path.Combine(tempPath, "profile-composed.win");
             var build = ArchiveBuilder.Build(basePath, patches, composedPath, noRepack: true);
             Assert.NotNull(build.Verification);
             using var composed = GameFileLoader.Load(composedPath);
+            Assert.Contains("jmk_endless_ocean_sonar_view", PatchBuilder.ReadCode(composed, "gml_Object_SonarPanel_Step_0").Text);
+            Assert.Contains("jmk_endless_ocean_sonar_clear", PatchBuilder.ReadCode(composed, "gml_Object_SonarPanel_Draw_0").Text);
+            Assert.Single(Regex.Matches(PatchBuilder.ReadCode(composed, "gml_Object_SonarPanel_Step_0").Text,
+                "jmk_endless_ocean_sonar_view\\(\\);").Cast<Match>());
+            Assert.Single(Regex.Matches(PatchBuilder.ReadCode(composed, "gml_Object_SonarPanel_Draw_0").Text,
+                "jmk_endless_ocean_sonar_clear\\(\\)").Cast<Match>());
             AssertHarborSpriteReferencesResolveByName(composed);
             AssertCrossModInstanceVariableContracts(exampleArchives, composed.Data);
             AssertNoConflictingGlobalVariableIds(composed.Data);
@@ -82,7 +94,7 @@ public sealed class RealFileBuiltinsTests
     {
         const string codeName = "gml_Object_jmk_harbor_town_object_harbor_Create_0";
         string code = PatchBuilder.ReadCode(composed, codeName).Text;
-        string[] names = ["jmk_harbor_town_recipe_lighthouse", "jmk_harbor_town_recipe_aquarium", "jmk_harbor_town_recipe_statue"];
+        string[] names = ["jmk_harbor_town_recipe_lighthouse", "jmk_harbor_town_recipe_aquarium", "jmk_harbor_town_recipe_statue", "jmk_harbor_town_recipe_research"];
         var spriteIndices = composed.Data.Sprites.Select((sprite, index) => (sprite.Name.Content, index))
             .ToDictionary(pair => pair.Content, pair => pair.index, StringComparer.Ordinal);
         for (int slot = 0; slot < names.Length; slot++)

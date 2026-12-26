@@ -1,9 +1,9 @@
 {
   "id": "harbor-town",
   "name": "Harbor Town",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "JAMM",
-  "description": "Build up the dock with a lighthouse, an aquarium, and a golden statue.",
+  "description": "Build up the dock with a lighthouse, an aquarium, a golden statue, and research station; donate to unlock titles and decorations.",
   "scripts": [
     {
       "key": "cost",
@@ -36,6 +36,22 @@
     {
       "key": "command",
       "file": "scripts/command.gml"
+    },
+    {
+      "key": "research",
+      "file": "scripts/research.gml"
+    },
+    {
+      "key": "donate",
+      "file": "scripts/donate.gml"
+    },
+    {
+      "key": "title",
+      "file": "scripts/title.gml"
+    },
+    {
+      "key": "fit_text",
+      "file": "scripts/fit_text.gml"
     }
   ],
   "sprites": [
@@ -159,6 +175,175 @@
         {"file": "parts/sign.svg", "x": 0, "y": 0, "scaleX": 1, "scaleY": 1}
       ]
     }
+,
+{
+  "key": "research",
+  "width": 144,
+  "height": 124,
+  "origin": [
+    72,
+    123
+  ],
+  "compose": [
+    [
+      {
+        "file": "parts/stake.svg",
+        "x": 59,
+        "y": 110,
+        "scaleX": 1,
+        "scaleY": 1
+      }
+    ],
+    [
+      {
+        "file": "parts/dish.svg",
+        "x": 65,
+        "y": 57,
+        "scaleX": 0.65,
+        "scaleY": 0.65
+      },
+      {
+        "from": "spr_landscape4",
+        "crop": {
+          "x": 0,
+          "y": 137,
+          "w": 192,
+          "h": 206
+        },
+        "x": 47,
+        "y": 65,
+        "scaleX": 0.26,
+        "scaleY": 0.28,
+        "paletteMap": {
+          "#3b6f58": "#938a66",
+          "#4e7e6a": "#e7d9a4"
+        },
+        "edgeSoftness": 0.42
+      }
+    ],
+    [
+      {
+        "file": "parts/dish.svg",
+        "x": 65,
+        "y": 48,
+        "scaleX": 0.76,
+        "scaleY": 0.76
+      },
+      {
+        "from": "spr_landscape4",
+        "crop": {
+          "x": 0,
+          "y": 137,
+          "w": 192,
+          "h": 206
+        },
+        "x": 40,
+        "y": 57,
+        "scaleX": 0.34,
+        "scaleY": 0.32,
+        "paletteMap": {
+          "#3b6f58": "#938a66",
+          "#4e7e6a": "#e7d9a4"
+        },
+        "edgeSoftness": 0.42
+      }
+    ],
+    [
+      {
+        "file": "parts/dish.svg",
+        "x": 64,
+        "y": 39,
+        "scaleX": 0.88,
+        "scaleY": 0.88
+      },
+      {
+        "from": "spr_landscape4",
+        "crop": {
+          "x": 0,
+          "y": 137,
+          "w": 192,
+          "h": 206
+        },
+        "x": 32,
+        "y": 49,
+        "scaleX": 0.42,
+        "scaleY": 0.36,
+        "paletteMap": {
+          "#3b6f58": "#938a66",
+          "#4e7e6a": "#e7d9a4"
+        },
+        "edgeSoftness": 0.42
+      }
+    ],
+    [
+      {
+        "file": "parts/dish.svg",
+        "x": 63,
+        "y": 30,
+        "scaleX": 1.0,
+        "scaleY": 1.0
+      },
+      {
+        "from": "spr_landscape4",
+        "crop": {
+          "x": 0,
+          "y": 137,
+          "w": 192,
+          "h": 206
+        },
+        "x": 24,
+        "y": 41,
+        "scaleX": 0.5,
+        "scaleY": 0.4,
+        "paletteMap": {
+          "#3b6f58": "#938a66",
+          "#4e7e6a": "#e7d9a4"
+        },
+        "edgeSoftness": 0.42
+      }
+    ]
+  ]
+},
+{
+  "key": "flag",
+  "width": 22,
+  "height": 34,
+  "origin": [
+    5,
+    33
+  ],
+  "compose": [
+    [
+      {
+        "file": "parts/flag.svg",
+        "x": 0,
+        "y": 0,
+        "scaleX": 1,
+        "scaleY": 1
+      }
+    ]
+  ]
+},
+{
+  "key": "lantern",
+  "width": 24,
+  "height": 34,
+  "origin": [
+    12,
+    33
+  ],
+  "compose": [
+    [
+      {
+        "file": "parts/lantern-post.svg",
+        "x": 0,
+        "y": 0,
+        "scaleX": 1,
+        "scaleY": 1
+      }
+    ]
+  ]
+}
   ],
   "objects": [
     {
@@ -176,9 +361,9 @@
     {
       "id": "dock",
       "bounds": {
-        "x": 518,
+        "x": 320,
         "y": 1040,
-        "w": 422,
+        "w": 540,
         "h": 145
       },
       "anchor": {
@@ -190,7 +375,7 @@
       "pieces": [
         {
           "object": "jmk_harbor_town_object_harbor",
-          "x": 222,
+          "x": 420,
           "y": 115,
           "solid": false
         }
