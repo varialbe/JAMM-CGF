@@ -196,6 +196,13 @@
     ],
     [
       {
+        "file": "parts/dish.svg",
+        "x": 65,
+        "y": 57,
+        "scaleX": 0.65,
+        "scaleY": 0.65
+      },
+      {
         "from": "spr_landscape4",
         "crop": {
           "x": 0,
@@ -204,31 +211,24 @@
           "h": 206
         },
         "x": 47,
-        "y": 68,
+        "y": 65,
         "scaleX": 0.26,
-        "scaleY": 0.3,
+        "scaleY": 0.28,
         "paletteMap": {
-          "#3b6f58": "#728b80",
-          "#4e7e6a": "#a6c0a4"
+          "#3b6f58": "#938a66",
+          "#4e7e6a": "#e7d9a4"
         },
         "edgeSoftness": 0.42
-      },
-      {
-        "file": "parts/lantern.svg",
-        "x": 62,
-        "y": 59,
-        "scaleX": 0.75,
-        "scaleY": 0.75
-      },
-      {
-        "file": "parts/dish.svg",
-        "x": 72,
-        "y": 38,
-        "scaleX": 0.73,
-        "scaleY": 0.73
       }
     ],
     [
+      {
+        "file": "parts/dish.svg",
+        "x": 65,
+        "y": 48,
+        "scaleX": 0.76,
+        "scaleY": 0.76
+      },
       {
         "from": "spr_landscape4",
         "crop": {
@@ -237,32 +237,25 @@
           "w": 192,
           "h": 206
         },
-        "x": 39,
-        "y": 59,
+        "x": 40,
+        "y": 57,
         "scaleX": 0.34,
-        "scaleY": 0.34,
+        "scaleY": 0.32,
         "paletteMap": {
-          "#3b6f58": "#728b80",
-          "#4e7e6a": "#a6c0a4"
+          "#3b6f58": "#938a66",
+          "#4e7e6a": "#e7d9a4"
         },
         "edgeSoftness": 0.42
-      },
-      {
-        "file": "parts/lantern.svg",
-        "x": 58,
-        "y": 46,
-        "scaleX": 0.9,
-        "scaleY": 0.9
-      },
-      {
-        "file": "parts/dish.svg",
-        "x": 70,
-        "y": 35,
-        "scaleX": 0.81,
-        "scaleY": 0.81
       }
     ],
     [
+      {
+        "file": "parts/dish.svg",
+        "x": 64,
+        "y": 39,
+        "scaleX": 0.88,
+        "scaleY": 0.88
+      },
       {
         "from": "spr_landscape4",
         "crop": {
@@ -271,32 +264,25 @@
           "w": 192,
           "h": 206
         },
-        "x": 31,
-        "y": 50,
+        "x": 32,
+        "y": 49,
         "scaleX": 0.42,
-        "scaleY": 0.38,
+        "scaleY": 0.36,
         "paletteMap": {
-          "#3b6f58": "#728b80",
-          "#4e7e6a": "#a6c0a4"
+          "#3b6f58": "#938a66",
+          "#4e7e6a": "#e7d9a4"
         },
         "edgeSoftness": 0.42
-      },
-      {
-        "file": "parts/lantern.svg",
-        "x": 54,
-        "y": 34,
-        "scaleX": 1.05,
-        "scaleY": 1.05
-      },
-      {
-        "file": "parts/dish.svg",
-        "x": 68,
-        "y": 32,
-        "scaleX": 0.89,
-        "scaleY": 0.89
       }
     ],
     [
+      {
+        "file": "parts/dish.svg",
+        "x": 63,
+        "y": 30,
+        "scaleX": 1.0,
+        "scaleY": 1.0
+      },
       {
         "from": "spr_landscape4",
         "crop": {
@@ -305,40 +291,26 @@
           "w": 192,
           "h": 206
         },
-        "x": 23,
+        "x": 24,
         "y": 41,
         "scaleX": 0.5,
-        "scaleY": 0.43,
+        "scaleY": 0.4,
         "paletteMap": {
-          "#3b6f58": "#728b80",
-          "#4e7e6a": "#a6c0a4"
+          "#3b6f58": "#938a66",
+          "#4e7e6a": "#e7d9a4"
         },
         "edgeSoftness": 0.42
-      },
-      {
-        "file": "parts/lantern.svg",
-        "x": 50,
-        "y": 22,
-        "scaleX": 1.2,
-        "scaleY": 1.2
-      },
-      {
-        "file": "parts/dish.svg",
-        "x": 66,
-        "y": 29,
-        "scaleX": 0.97,
-        "scaleY": 0.97
       }
     ]
   ]
 },
 {
   "key": "flag",
-  "width": 28,
+  "width": 22,
   "height": 34,
   "origin": [
     5,
-    32
+    33
   ],
   "compose": [
     [
@@ -354,16 +326,16 @@
 },
 {
   "key": "lantern",
-  "width": 20,
-  "height": 24,
+  "width": 24,
+  "height": 34,
   "origin": [
-    10,
-    23
+    12,
+    33
   ],
   "compose": [
     [
       {
-        "file": "parts/lantern.svg",
+        "file": "parts/lantern-post.svg",
         "x": 0,
         "y": 0,
         "scaleX": 1,
@@ -389,9 +361,9 @@
     {
       "id": "dock",
       "bounds": {
-        "x": 518,
+        "x": 320,
         "y": 1040,
-        "w": 422,
+        "w": 540,
         "h": 145
       },
       "anchor": {
@@ -403,7 +375,7 @@
       "pieces": [
         {
           "object": "jmk_harbor_town_object_harbor",
-          "x": 222,
+          "x": 420,
           "y": 115,
           "solid": false
         }

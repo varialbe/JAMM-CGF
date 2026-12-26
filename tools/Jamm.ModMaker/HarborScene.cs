@@ -331,7 +331,7 @@ internal static class HarborScene
                 harbor_instance.harbor_menu = harbor_show_menu;
                 if (!harbor_show_menu && instance_exists(Camera))
                 {
-                    var view_cx = harbor_instance.x - 5;
+                    var view_cx = harbor_instance.x - 145;
                     var view_cy = harbor_instance.y - 40;
                     Camera.x = view_cx;
                     Camera.y = view_cy;

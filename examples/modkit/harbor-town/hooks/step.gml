@@ -60,7 +60,7 @@ var console_object = asset_get_index("obj_jamm_console");
 var console = noone;
 if (console_object >= 0) console = instance_find(console_object, 0);
 var console_open = instance_exists(console) && console.jamm_console_open;
-harbor_near = abs(Girl.x - (x + 53)) < 92 && abs(Girl.y - y) < 90
+harbor_near = abs(Girl.x - (x - 135)) < 285 && abs(Girl.y - y) < 90
     && Lure.state == 0 && !instance_exists(CatSwim) && !instance_exists(Handler);
 if (!harbor_near || console_open)
 {
@@ -131,7 +131,7 @@ else
         }
     }
 }
-if (abs(x - Camera.x) < 850 && current_time >= harbor_fish_refresh)
+if (abs((x - 145) - Camera.x) < 900 && current_time >= harbor_fish_refresh)
 {
     jmk_harbor_town_script_fish();
     harbor_fish_refresh = current_time + 1000;
