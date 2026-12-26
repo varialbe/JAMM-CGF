@@ -101,15 +101,15 @@ else
             {
                 var mx = device_mouse_x_to_gui(0);
                 var my = device_mouse_y_to_gui(0);
-                if (point_in_rectangle(mx, my, 535, 102, 586, 130)) harbor_menu = false;
-                if (point_in_rectangle(mx, my, 496, 360, 573, 390))
+                if (point_in_rectangle(mx, my, 588, 63, 666, 91)) harbor_menu = false;
+                if (harbor_donated < 1000000000000000 && point_in_rectangle(mx, my, 560, 356, 656, 394))
                 {
                     harbor_selected = 4;
                     buy = true;
                 }
                 for (var i = 0; i < 4; i += 1)
                 {
-                    if (!point_in_rectangle(mx, my, 496, 140 + i * 57, 573, 180 + i * 57)) continue;
+                    if (!point_in_rectangle(mx, my, 560, 125 + i * 57, 656, 163 + i * 57)) continue;
                     harbor_selected = i;
                     buy = true;
                     break;

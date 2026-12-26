@@ -73,3 +73,38 @@ in-game runs did not reach NewWorld. Diagnostic captures and the latest personal
 - Solo, personal, and 20-minute personal autoplay runs remain queued behind `~/jamm-night/PAUSE-GAMES`. Screenshots
   will be copied to `~/jamm-night/harbor-town-v2/` after the lock releases; no game was launched while paused.
 - Diagnostic captures and CSVs remain under `~/jamm-night/harbor-town-v2/`; none are game files in the repository.
+
+## Menu layout
+
+- Enlarged the Harbor Town GUI panel from `207,76 .. 593,433` to `120,56 .. 680,436` (still inside `800 x 480` and
+  above the level bar at `y ~445`), keeping the existing colours, `spr_rowcard` cards, and fonts.
+- Added `scripts/fit_text.gml` (`jmk_harbor_town_script_fit_text`) to measure with `string_width` and scale down
+  uniformly with `draw_text_transformed` only when text exceeds its slot width. Used it across header, building rows,
+  donation card, buttons, and footer/status line so levels `0..999`, wallet/prices up to `$999.9Qa`, all four titles,
+  keyboard/gamepad footers, and every `harbor_status` message stay inside their bounds without overlap.
+- Separated the header into two rows (Harbor Town / wallet / Close button box on top, patron title below), hid the
+  top `(548, 24)` patron title while the menu is open, separated building rows into Name+Lv / Price on the top line
+  and Effect on the bottom line, and fixed the donation card contrast and selection outline.
+- Once `harbor_donated >= 1e15`, the donation card displays `"All titles unlocked"` instead of `"Next $0"` and shows
+  muted `"Maxed"` text with no active Donate button.
+- Restored draw state via `draw_get_alpha()`/`draw_get_color()` and reset alignment to `fa_left`/`fa_top` (legacy
+  GameMaker 1.4 bytecode 16 does not provide `draw_get_halign`, `draw_get_valign`, or `draw_get_font`).
+- Updated mouse/touch hit rectangles in `hooks/step.gml` to match the moved Close (`588,63..666,91`), row action
+  (`560,125+i*57..656,163+i*57`), and Donate (`560,356..656,394`, disabled when all titles are unlocked) buttons.
+- Updated `tools/Jamm.ModMaker/HarborScene.cs`:
+  - Fail fast with an `InvalidDataException` mentioning `cgfmm build` when `jmk_harbor_town_object_harbor` is not
+    placed in room `NewWorld`.
+  - Scoped the 45 s `harbor_feature_deadline` to reaching/bootstrapping Harbor only; added a separate 120 s
+    `harbor_capture_deadline` after bootstrap.
+  - Added closed-menu captures (`harbor_town_1`, `_5`, `_20`, `_100`, and `harbor_tier_0..4`) with the camera
+    centered on `harbor_instance.x - 5` so `x-270..x+260` is in view, plus menu captures `harbor_menu_max.png`,
+    `harbor_menu_status.png`, and `harbor_menu_empty.png`.
+  - Tracked `harbor_rows_written` alongside `harbor_capture_index` so finishing without all 32 capture rows raises
+    an error.
+- Added `tools/Jamm.ModMaker/AssemblyInfo.cs` (`InternalsVisibleTo("Jamm.Core.Tests")`) and extended
+  `tests/Jamm.Core.Tests/HarborTownTests.cs` with synthetic GM 1.4 bytecode-16 compilation tests for `menu.gml`,
+  `step.gml`, `fit_text.gml`, the placement error, and the updated `HarborScene`.
+- Verification (no in-game run performed in this task):
+  - `dotnet build -c Release`: `Build succeeded. 6 Warning(s), 0 Error(s)` (the 6 warnings are pre-existing `NU1903`
+    on `external/UndertaleModTool/Underanalyzer`; 0 warnings in our projects).
+  - `dotnet test tests/Jamm.Core.Tests -c Release --no-build`: `Passed! - Failed: 0, Passed: 708, Skipped: 19, Total: 727, Duration: 40 s`.

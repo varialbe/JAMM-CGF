@@ -26,7 +26,7 @@ public sealed class HarborTownTests
         Assert.Contains("\"#3b6f58\"", manifest);
         Assert.Contains("\"#4e7e6a\"", manifest);
         Assert.Contains("\"tint\": \"#6e4a1e\"", manifest);
-        Assert.Equal(new[] { "bonus", "buy", "command", "cost", "donate", "fish", "format", "research", "save", "stage", "title" },
+        Assert.Equal(new[] { "bonus", "buy", "command", "cost", "donate", "fish", "fit_text", "format", "research", "save", "stage", "title" },
             package.Scripts.Select(script => script.Key).Order().ToArray());
         Assert.Empty(Directory.EnumerateFiles(Package, "*.png", SearchOption.AllDirectories));
     }
@@ -173,6 +173,163 @@ public sealed class HarborTownTests
         Assert.Contains("ini_read_real(\"JAMM_Harbor\", \"donated\", 0)", harborSave);
         Assert.Contains("jmk_harbor_save(0)", loadEvent);
         Assert.Contains("jmk_harbor_save(1)", saveEvent);
+    }
+
+    [Fact]
+    public void MenuLayoutFitsWithinGuiBoundsMatchesStepHitAreasAndRestoresDrawState()
+    {
+        string menu = File.ReadAllText(Path.Combine(Package, "hooks/menu.gml"));
+        string step = File.ReadAllText(Path.Combine(Package, "hooks/step.gml"));
+        string fitText = File.ReadAllText(Path.Combine(Package, "scripts/fit_text.gml"));
+
+        Assert.Contains("current_title != \"\" && !harbor_menu", menu);
+        Assert.Contains("All titles unlocked", menu);
+        Assert.DoesNotContain("Next $0", menu);
+        Assert.Contains("jmk_harbor_town_script_fit_text(", menu);
+        Assert.Contains("draw_text_transformed(", fitText);
+        Assert.Contains("string_width(", fitText);
+
+        foreach (string getter in new[] { "draw_get_alpha()", "draw_get_color()" })
+            Assert.Contains(getter, menu);
+        foreach (string restore in new[] { "draw_set_alpha(prev_alpha)", "draw_set_color(prev_color)", "draw_set_halign(fa_left)", "draw_set_valign(fa_top)" })
+            Assert.Contains(restore, menu);
+        Assert.DoesNotContain("draw_get_halign(", menu);
+        Assert.DoesNotContain("draw_get_valign(", menu);
+        Assert.DoesNotContain("draw_get_font(", menu);
+
+        // Panel geometry must stay inside 800x480 and above the level bar at y ~445.
+        Assert.Contains("var px1 = 120;", menu);
+        Assert.Contains("var py1 = 56;", menu);
+        Assert.Contains("var px2 = 680;", menu);
+        Assert.Contains("var py2 = 436;", menu);
+
+        // Step hit areas must match the Close, building row, and Donate buttons exactly,
+        // and Donate clicks must be disabled once all titles are unlocked.
+        Assert.Contains("point_in_rectangle(mx, my, 588, 63, 666, 91)", step);
+        Assert.Contains("harbor_donated < 1000000000000000 && point_in_rectangle(mx, my, 560, 356, 656, 394)", step);
+        Assert.Contains("point_in_rectangle(mx, my, 560, 125 + i * 57, 656, 163 + i * 57)", step);
+        Assert.Contains("var close_x1 = 588;", menu);
+        Assert.Contains("var close_y1 = 63;", menu);
+        Assert.Contains("var close_x2 = 666;", menu);
+        Assert.Contains("var close_y2 = 91;", menu);
+        Assert.Contains("var btn_x1 = 560;", menu);
+        Assert.Contains("var btn_x2 = 656;", menu);
+        Assert.Contains("var yy = 118 + i * 57;", menu);
+        Assert.Contains("var don_y = 349;", menu);
+        Assert.Contains("draw_roundrect(btn_x1, yy + 7, btn_x2, yy + 45, false)", menu);
+        Assert.Contains("draw_roundrect(btn_x1, don_y + 7, btn_x2, don_y + 45, false)", menu);
+
+        // Compile menu, step, and helper scripts together in a synthetic archive.
+        using var data = CreateSyntheticHarborData(placeHarborInNewWorld: true);
+        var harbor = data.GameObjects.ByName("jmk_harbor_town_object_harbor")!;
+        var compiler = new CompileGroup(data);
+        compiler.QueueCodeReplace(harbor.EventHandlerFor(EventType.Draw, (uint)EventSubtypeDraw.DrawGUI, data), menu);
+        compiler.QueueCodeReplace(harbor.EventHandlerFor(EventType.Step, (uint)EventSubtypeStep.Step, data), step);
+        foreach (string key in new[] { "fit_text", "format", "cost", "bonus", "research", "title", "buy", "donate", "fish" })
+            compiler.QueueCodeReplace(
+                data.Scripts.ByName($"jmk_harbor_town_script_{key}")!.Code,
+                File.ReadAllText(Path.Combine(Package, $"scripts/{key}.gml")));
+        ModObjects.Compile(compiler);
+
+        using var archive = new MemoryStream();
+        UndertaleIO.Write(archive, data);
+        archive.Position = 0;
+        using var roundTripped = UndertaleIO.Read(archive);
+        Assert.NotNull(roundTripped.Code.ByName("gml_Script_jmk_harbor_town_script_fit_text"));
+        Assert.NotNull(roundTripped.Code.ByName("gml_Object_jmk_harbor_town_object_harbor_Draw_64"));
+        Assert.NotNull(roundTripped.Code.ByName("gml_Object_jmk_harbor_town_object_harbor_Step_0"));
+    }
+
+    [Fact]
+    public void HarborSceneFailsWithClearMessageWhenHarborObjectIsNotPlacedInNewWorld()
+    {
+        using var data = CreateSyntheticHarborData(placeHarborInNewWorld: false);
+
+        var ex = Assert.Throws<InvalidDataException>(() => HarborScene.Apply(data));
+        Assert.Contains("jmk_harbor_town_object_harbor", ex.Message);
+        Assert.Contains("NewWorld", ex.Message);
+        Assert.Contains("cgfmm build", ex.Message);
+    }
+
+    [Fact]
+    public void HarborSceneSeparatesDeadlinesAndConfiguresAllCaptures()
+    {
+        using var data = CreateSyntheticHarborData(placeHarborInNewWorld: true);
+
+        HarborScene.Apply(data);
+
+        using var archive = new MemoryStream();
+        UndertaleIO.Write(archive, data);
+        archive.Position = 0;
+        using var roundTripped = UndertaleIO.Read(archive);
+
+        string beginStep = ModObjects.Decompile(roundTripped,
+            roundTripped.Code.ByName("gml_Object_obj_jamm_bench_harbor_Step_1")!);
+        string endStep = ModObjects.Decompile(roundTripped,
+            roundTripped.Code.ByName("gml_Object_obj_jamm_bench_harbor_Step_2")!);
+        string drawGuiEnd = ModObjects.Decompile(roundTripped,
+            roundTripped.Code.ByName("gml_Object_obj_jamm_bench_harbor_Draw_75")!);
+
+        Assert.Contains("harbor_feature_deadline", beginStep);
+        Assert.Contains("harbor_capture_deadline = current_time + 120000", beginStep);
+        Assert.Contains("harbor_bootstrapped", beginStep);
+        Assert.Contains("harbor_town_", beginStep);
+        Assert.Contains("harbor_tier_", beginStep);
+        Assert.Contains("harbor_menu_max.png", beginStep);
+        Assert.Contains("harbor_menu_status.png", beginStep);
+        Assert.Contains("harbor_menu_empty.png", beginStep);
+        Assert.Contains("harbor_rows_written", beginStep);
+        Assert.Contains("harbor_rows_written", drawGuiEnd);
+        Assert.Contains("harbor_instance.x - 5", endStep);
+        Assert.Contains("harbor_show_menu", endStep);
+    }
+
+    private static UndertaleData CreateSyntheticHarborData(bool placeHarborInNewWorld)
+    {
+        var data = UndertaleData.CreateNew();
+        data.GeneralInfo.Major = 1;
+        data.GeneralInfo.Minor = 0;
+        data.GeneralInfo.Release = 0;
+        data.GeneralInfo.Build = 1773;
+        data.GeneralInfo.BytecodeVersion = 16;
+        foreach (string objName in new[]
+        {
+            "jmk_harbor_town_object_harbor", "Girl", "GameModeMenu", "SaveManager", "Camera",
+            "Colors", "Fish", "Lure", "Lightbulb", "CatSwim", "Handler"
+        })
+        {
+            data.GameObjects.Add(new UndertaleGameObject { Name = data.Strings.MakeString(objName) });
+        }
+        data.Fonts.Add(new UndertaleFont { Name = data.Strings.MakeString("fnt_babySmall") });
+        data.Fonts.Add(new UndertaleFont { Name = data.Strings.MakeString("fnt_babyVerySmall") });
+        data.Sprites.Add(new UndertaleSprite { Name = data.Strings.MakeString("spr_rowcard") });
+        foreach (string vanillaScript in new[] { "is_it_night", "number_to_dollar_string" })
+        {
+            var code = UndertaleCode.CreateEmptyEntry(data, $"gml_Script_{vanillaScript}");
+            data.Scripts.Add(new UndertaleScript
+            {
+                Name = data.Strings.MakeString(vanillaScript),
+                Code = code
+            });
+        }
+        foreach (string scriptName in new[]
+        {
+            "bonus", "buy", "command", "cost", "donate", "fish", "fit_text", "format", "research", "save", "stage", "title"
+        })
+        {
+            string fullName = $"jmk_harbor_town_script_{scriptName}";
+            var code = UndertaleCode.CreateEmptyEntry(data, $"gml_Script_{fullName}");
+            data.Scripts.Add(new UndertaleScript
+            {
+                Name = data.Strings.MakeString(fullName),
+                Code = code
+            });
+        }
+        var newWorld = new UndertaleRoom { Name = data.Strings.MakeString("NewWorld") };
+        data.Rooms.Add(newWorld);
+        if (placeHarborInNewWorld)
+            ModObjects.PlaceInstance(data, "NewWorld", data.GameObjects.ByName("jmk_harbor_town_object_harbor")!, first: false);
+        return data;
     }
 
     private static long Cost(double baseCost, int level)

@@ -48,6 +48,10 @@
     {
       "key": "title",
       "file": "scripts/title.gml"
+    },
+    {
+      "key": "fit_text",
+      "file": "scripts/fit_text.gml"
     }
   ],
   "sprites": [
