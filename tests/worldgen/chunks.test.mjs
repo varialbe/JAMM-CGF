@@ -480,8 +480,12 @@ test('HUD label sets and restores draw state, omits Transition, scales to GUI wi
     assert.deepEqual(trans.state, { font: 77, halign: 1, valign: 1, color: 1234, alpha: 0.4 });
     assert.ok(trans.self.ocean_label_x >= 0 && trans.self.ocean_label_y >= 0);
     assert.ok(trans.self.ocean_label_w <= 800 * 0.40);
-    assert.ok(trans.self.ocean_label_x + trans.self.ocean_label_w < 350); // left of boat box
-    assert.ok(trans.self.ocean_label_y + trans.self.ocean_label_h < 62); // above submarine HUD
+    // Clear of the rod/hat/boat icons, boat box, submarine HUD and wallet, for short and full-width labels.
+    const occupied = [[7, 3, 257, 84], [305, 15, 390, 70], [10, 58, 232, 123], [684, 0, 800, 42], [605, 10, 790, 195]];
+    const assertClear = ({ ocean_label_x: x, ocean_label_y: y, ocean_label_w: w, ocean_label_h: h }) => {
+        for (const [x1, y1, x2, y2] of occupied) assert.ok(x + w <= x1 || x >= x2 || y + h <= y1 || y >= y2);
+    };
+    assertClear(trans.self);
 
     // Wide real-biome label scales down to <= 40% of GUI width and keeps biome name.
     const real = makeHarness({ guiW: 800, guiH: 480, distancePx: 50000, biome: 0, charW: 12, hasHudGlobals: false });
@@ -489,6 +493,7 @@ test('HUD label sets and restores draw state, omits Transition, scales to GUI wi
     assert.ok(real.calls[4].sx < 1 && real.calls[4].sx === real.calls[4].sy);
     assert.ok(real.self.ocean_label_w <= Math.floor(800 * 0.40));
     assert.ok(real.self.ocean_label_x + real.self.ocean_label_w <= 800);
+    assertClear(real.self);
     assert.ok(!(real.self.ocean_label_x < 790 && real.self.ocean_label_x + real.self.ocean_label_w > 605 &&
         real.self.ocean_label_y < 195 && real.self.ocean_label_y + real.self.ocean_label_h > 10));
     assert.deepEqual(real.state, { font: -1, halign: 0, valign: 0, color: 1234, alpha: 0.4 });

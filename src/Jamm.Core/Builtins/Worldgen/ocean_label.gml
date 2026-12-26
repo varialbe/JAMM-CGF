@@ -43,26 +43,24 @@ draw_set_halign(fa_left);
 draw_set_valign(fa_top);
 draw_set_alpha(1);
 
-// Keep the label in the empty top-left GUI corner, clear of the top-centre boat box,
-// top-right sonar panel (x 605..790, y 10..195 at 800x480), bottom bars, and sub HUD (y >= 62).
-var ocean_pad_x = max(8, round(gui_w * 0.015));
-var ocean_pad_y = max(8, round(gui_h * 0.025));
+// Free strip below the boat box (800x480: x 305..390, y 15..70) and the rod/hat/boat icons (x 7..257, y 3..84),
+// right of the submarine HUD (x 10..232, y 58..123) and left of the sonar panel (x 605..790).
 var ocean_gui_scale = max(0.5, min(gui_w / 800, gui_h / 480));
 var ocean_outline = max(1, round(ocean_gui_scale));
 var ocean_raw_w = string_width(ocean_label_text);
 var ocean_raw_h = string_height(ocean_label_text);
-var ocean_max_w = max(1, min(floor(gui_w * 0.40), gui_w - ocean_pad_x * 2) - ocean_outline * 2);
+var ocean_max_w = max(1, floor(gui_w * 0.40) - ocean_outline * 2);
 var ocean_scale = ocean_gui_scale;
 if (ocean_raw_w > 0 && ocean_raw_w * ocean_scale > ocean_max_w)
     ocean_scale = ocean_max_w / ocean_raw_w;
 
-var draw_x = ocean_pad_x + ocean_outline;
-var draw_y = ocean_pad_y + ocean_outline;
 ocean_label_visible = 1;
-ocean_label_x = ocean_pad_x;
-ocean_label_y = ocean_pad_y;
 ocean_label_w = ceil(ocean_raw_w * ocean_scale) + ocean_outline * 2;
 ocean_label_h = ceil(ocean_raw_h * ocean_scale) + ocean_outline * 2;
+ocean_label_x = round(gui_w * 0.535 - ocean_label_w * 0.5);
+ocean_label_y = round(gui_h * 0.18);
+var draw_x = ocean_label_x + ocean_outline;
+var draw_y = ocean_label_y + ocean_outline;
 
 draw_set_color(c_black);
 draw_text_transformed(draw_x + ocean_outline, draw_y + ocean_outline, ocean_label_text, ocean_scale, ocean_scale, 0);
