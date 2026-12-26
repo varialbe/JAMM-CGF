@@ -58,7 +58,7 @@ public sealed class RealFileBuiltinsTests
 
                 IReadOnlyList<AssetLiteralFinding> findings = AssetLiteralAudit.Analyze(original, mod);
                 if (id == "harbor-town")
-                    Assert.Equal(3, findings.Count(f => f.Code == "gml_Object_jmk_harbor_town_object_harbor_Create_0"
+                    Assert.Equal(4, findings.Count(f => f.Code == "gml_Object_jmk_harbor_town_object_harbor_Create_0"
                         && f.Container == "harbor_sprite" && f.CandidateFamilies.Contains("sprites", StringComparer.Ordinal)));
             }
 
@@ -94,7 +94,7 @@ public sealed class RealFileBuiltinsTests
     {
         const string codeName = "gml_Object_jmk_harbor_town_object_harbor_Create_0";
         string code = PatchBuilder.ReadCode(composed, codeName).Text;
-        string[] names = ["jmk_harbor_town_recipe_lighthouse", "jmk_harbor_town_recipe_aquarium", "jmk_harbor_town_recipe_statue"];
+        string[] names = ["jmk_harbor_town_recipe_lighthouse", "jmk_harbor_town_recipe_aquarium", "jmk_harbor_town_recipe_statue", "jmk_harbor_town_recipe_research"];
         var spriteIndices = composed.Data.Sprites.Select((sprite, index) => (sprite.Name.Content, index))
             .ToDictionary(pair => pair.Content, pair => pair.index, StringComparer.Ordinal);
         for (int slot = 0; slot < names.Length; slot++)
