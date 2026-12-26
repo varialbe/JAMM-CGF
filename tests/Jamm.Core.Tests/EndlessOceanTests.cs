@@ -507,6 +507,117 @@ public sealed class EndlessOceanTests
         }
     }
 
+    [Fact]
+    public void WorldgenValidationSceneCompilesSonarStagesWithoutForcingVisibility()
+    {
+        using var data = UndertaleData.CreateNew();
+        data.GeneralInfo.Major = 1;
+        data.GeneralInfo.Minor = 0;
+        data.GeneralInfo.Release = 0;
+        data.GeneralInfo.Build = 1773;
+        data.GeneralInfo.BytecodeVersion = 16;
+
+        data.Rooms.Add(new UndertaleRoom { Name = data.Strings.MakeString("NewWorld"), Width = 100000, Height = 13000 });
+        foreach (string name in new[]
+        {
+            "obj_jmk_endless_ocean", "obj_jmk_ocean_ground", "obj_jmk_endless_ocean_message",
+            "SaveManager", "GameModeMenu", "GM_Classic", "GM_Realism", "SonarPanel", "SonarPanelAdvanced",
+            "Boat", "Boat7", "Girl", "Lure", "Rod", "CatSwim", "BreathBar", "Camera", "Light", "Fish",
+            "CaveRock", "Collidable"
+        })
+            ModObjects.Create(data, name, persistent: false);
+
+        foreach (string scriptName in new[]
+        {
+            "jmk_endless_ocean_setup", "jmk_endless_ocean_layout", "jmk_endless_ocean_height",
+            "jmk_endless_ocean_inside"
+        })
+        {
+            var code = UndertaleCode.CreateEmptyEntry(data, "gml_Script_" + scriptName);
+            data.Scripts.Add(new UndertaleScript { Name = data.Strings.MakeString(scriptName), Code = code });
+            var compiler = new CompileGroup(data);
+            compiler.QueueCodeReplace(code, "return 0;");
+            ModObjects.Compile(compiler);
+        }
+
+        var boat7 = data.GameObjects.ByName("Boat7")!;
+        var boatCompiler = new CompileGroup(data);
+        boatCompiler.QueueCodeReplace(boat7.EventHandlerFor(EventType.Create, 0u, data), "boost_radar = 1;\nMAX_X = 65000;");
+        ModObjects.Compile(boatCompiler);
+        string boat7CreateBefore = ModObjects.Decompile(data, data.Code.ByName("gml_Object_Boat7_Create_0")!);
+
+        using var output = RunWorldgenValidation(data);
+
+        Assert.Equal(boat7CreateBefore, ModObjects.Decompile(output, output.Code.ByName("gml_Object_Boat7_Create_0")!));
+
+        string create = ModObjects.Decompile(output, output.Code.ByName("gml_Object_obj_jamm_bench_worldgen_Create_0")!);
+        string beginStep = ModObjects.Decompile(output, output.Code.ByName("gml_Object_obj_jamm_bench_worldgen_Step_1")!);
+        string endStep = ModObjects.Decompile(output, output.Code.ByName("gml_Object_obj_jamm_bench_worldgen_Step_2")!);
+        string user0 = ModObjects.Decompile(output, output.Code.ByName("gml_Object_obj_jamm_bench_worldgen_Other_10")!);
+        string drawGuiEnd = ModObjects.Decompile(output, output.Code.ByName("gml_Object_obj_jamm_bench_worldgen_Draw_75")!);
+
+        const string expectedHeader =
+            "stage,boat_x,view_x,view_y,chunks,owned,instances,rock_hits,seed,first,last,fish,writes,clear_hits,bottom_hits,seam_hits,sonar_missing,sonar_visible,noise_alpha,inside,marker_label_shown,panel_visible,cave_sonar,lure_y,view3_x,view3_y,view3_w,view3_h,lure_in_view,entry_message,expected_ok";
+        Assert.Contains(expectedHeader, create);
+
+        foreach (string code in new[] { create, beginStep, endStep, user0, drawGuiEnd })
+        {
+            Assert.DoesNotMatch(@"shouldDraw\s*=\s*1", code);
+            Assert.DoesNotMatch(@"view_visible\[3\]\s*=\s*1", code);
+        }
+
+        foreach (string existingLabel in new[] { "stock_limit_crossed", "generated_edge_crossed", "point_", "save", "returned" })
+            Assert.Contains($"\"{existingLabel}\"", beginStep);
+
+        foreach (string sonarLabel in new[]
+        {
+            "sonar_vanilla_far", "sonar_vanilla_deep", "sonar_ocean_shallow",
+            "sonar_ocean_5000", "sonar_ocean_8000", "sonar_ocean_12000",
+            "sonar_ocean_advanced", "marker_entry"
+        })
+        {
+            Assert.Contains($"\"{sonarLabel}\"", beginStep);
+            Assert.Contains($"\"{sonarLabel}\"", user0);
+        }
+
+        Assert.Contains("stage = 10", beginStep);
+        Assert.Contains("ticks == 22", beginStep);
+        Assert.Contains("hide_ui = 0", beginStep);
+        Assert.Contains("Lure.state = 2", beginStep);
+        Assert.Contains("Lure.fish = -4", beginStep); // noone compiles to -4
+        Assert.Contains("boost_radar = 0", beginStep);
+        Assert.Contains("sonar_advanced.active = 1", beginStep);
+        Assert.Contains("jamm_worldgen_", drawGuiEnd);
+        Assert.Contains("event_user(0)", drawGuiEnd);
+        Assert.Contains("obj_jmk_endless_ocean_message", endStep);
+        Assert.Contains("view_visible[3]", user0);
+        Assert.Contains("cave_sonar", user0);
+        Assert.Contains("view_xview[3]", user0);
+        Assert.Contains("view_yview[3]", user0);
+        Assert.Contains("view_wview[3]", user0);
+        Assert.Contains("view_hview[3]", user0);
+        Assert.Contains("expected_ok", user0);
+    }
+
+    private static UndertaleData RunWorldgenValidation(UndertaleData input)
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), "jamm-worldgen-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string inputPath = Path.Combine(tempDir, "input.win");
+            string outputPath = Path.Combine(tempDir, "output.win");
+            using (var stream = File.Create(inputPath)) UndertaleIO.Write(stream, input);
+            Assert.Equal(0, Jamm.ModMaker.Program.Main(["bench", inputPath, outputPath, "--scene", "worldgen"]));
+            using var resultStream = File.OpenRead(outputPath);
+            return UndertaleIO.Read(resultStream);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
     private static void AddSonarPatchFixtures(UndertaleData data, Dictionary<string, string>? recompile)
     {
         foreach ((string name, string source) in new[]

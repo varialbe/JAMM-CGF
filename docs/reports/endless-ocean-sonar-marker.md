@@ -216,3 +216,30 @@ action_inherited();
 text = "Endless Ocean";
 font = 1;
 ```
+
+## Worldgen sonar validation route (2026-12-26)
+
+Updated the validation route in `tools/Jamm.ModMaker/WorldgenScene.cs` (showcase mode unchanged) so the bench actually exercises the Endless Ocean sonar and marker instead of running with `CatSwim` hiding the UI and the lure uncast.
+
+- Removed the probe's direct `SonarPanel.shouldDraw = 1` and `view_visible[3] = 1` forcing in stage 0.
+- Preserved all existing rows, labels, and columns; after `returned`, the route now continues into stages 10–17:
+  1. `sonar_vanilla_far` (`ocean_start - 6000`, lure y `3500`, `boost_radar = 0` on the test instance) — expects `!inside && noise_alpha > 0`.
+  2. `sonar_vanilla_deep` (`ocean_start - 6000`, lure y `7000`, `boost_radar = 0`) — expects `!inside && !panel_visible`.
+  3. `sonar_ocean_shallow` (`ocean_start + 3000`, lure y `3000`, `boost_radar = 0`) — expects `panel_visible && noise_alpha == 0 && inside`.
+  4. `sonar_ocean_5000`, `sonar_ocean_8000`, `sonar_ocean_12000` (`ocean_start + 3000`, those lure depths, `boost_radar = 0`) — expects `panel_visible && noise_alpha == 0 && lure_in_view && cave_sonar == 0`.
+  5. `sonar_ocean_advanced` (`ocean_start + 3000`, lure y `8000`, `SonarPanelAdvanced.active = 1`) — expects `panel_visible && cave_sonar == 1 && lure_in_view`.
+  6. `marker_entry` (restores `saved_boost_radar`, resets west of the 300 px hysteresis at `ocean_start - 500`, then drives east from `ocean_start - 150` across `ocean_start` with UI shown and lure uncast) — expects `marker_label_shown && entry_message`.
+- Sonar stages destroy `CatSwim`, set `Girl.hide_ui = 0`, keep `SonarPanel.active = 1`, pin `Lure.state = 2` with `Lure.fish = noone` and zeroed speed every Begin Step, and hold for 22 ticks before recording the row and saving `jamm_worldgen_<label>.png` in `DrawGUIEnd` (after `SonarPanel_Step_0`, `SonarPanel_Draw_0`, and `DrawGUI` have run). `EndStep` tracks `obj_jmk_endless_ocean_message` instances with `text == "Endless Ocean"` during `marker_entry`.
+- Appended CSV columns: `panel_visible,cave_sonar,lure_y,view3_x,view3_y,view3_w,view3_h,lure_in_view,entry_message,expected_ok` (`-1` on pre-sonar rows; `1`/`0` on the eight sonar/marker rows). The scene always writes all rows and finishes normally regardless of `expected_ok`.
+
+### Observations from mod source review (no mod files changed)
+
+- **Report/source drift**: the decompiled snippet pasted earlier in this report includes an `else if (!lure.deep)` shallow vertical-follow branch in `jmk_endless_ocean_sonar_view`, a shorter `ocean_transition`, and an uncached `ocean_label`, whereas the current source files (`src/Jamm.Core/Builtins/Worldgen/jmk_endless_ocean_sonar_view.gml`, `ocean_transition.gml`, `ocean_label.gml`) do not have the shallow-follow branch and do have the boat hint / biome cache. At `sonar_ocean_shallow` (`lure.y = 3000`), vanilla shallow view `1255..4955` already contains the lure; if a shallow lure outside `1255..4955` is needed, the mod script itself lacks that branch.
+- **Precondition for `sonar_ocean_advanced`**: vanilla `SonarPanel_Step_0` requires `CaveSonarUnlocked && SonarPanelAdvanced.active` to set `cave_sonar = 1`. Because the legacy base archive was not available here, the validation route only sets `SonarPanelAdvanced.active = 1` as specified and does not force `cave_sonar = 1` or mutate an unverified `CaveSonarUnlocked` symbol; if a fresh test save leaves Deep Sonar locked, `sonar_ocean_advanced` will report `cave_sonar = 0` (`expected_ok = 0`) in-game.
+
+### Verification
+
+- Added `WorldgenValidationSceneCompilesSonarStagesWithoutForcingVisibility` in `tests/Jamm.Core.Tests/EndlessOceanTests.cs` (compiles and reloads the synthetic archive through `Jamm.ModMaker.Program.Main`).
+- `dotnet build -c Release -m:1 --no-restore` — passed, 0 errors, 0 warnings in our projects (4 pre-existing `NU1903` warnings in `external/UndertaleModTool/Underanalyzer`). An initial parallel build hit transient MSBuild child-node exits (`MSB4166`).
+- `dotnet test tests/Jamm.Core.Tests -c Release --no-build` — passed: 706 passed, 0 failed, 19 skipped (optional real-file tests unset), total 725, 42 s.
+- No game launch or in-game run was performed.
