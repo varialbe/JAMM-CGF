@@ -43,3 +43,24 @@ Note: Both in-game runs hit an initial `EXITED` before `~/jamm-night/bin/steam-r
 - `ferrex-before-after.png` (`ferrex-before.png`, `ferrex-after.png`): 1× in-game comparison captures of Ferrex before (2.3.0), after (2.3.1), and vanilla Bagu.
 - `shaft-edge-before-after.png` (`shaft-edge-before.png`, `shaft-edge-after.png`): opened hatch comparison and 2× zoom of the left shaft edge showing the removed grey block and clean bay fit.
 - Full captures and CSVs: `solo-closed.png`, `solo-opened.png`, `solo-chamber.png`, `solo-boat.png`, `solo-t60.png`, `solo-scene.csv`, `personal-opened.png`, `personal-chamber.png`, `personal-t60.png`, `personal-scene.csv`.
+
+## 3. Rim seam and shaft shadow overlay
+
+**Cause:**
+1. Along the lower arc of `silo-rim` (`parts/rim-mask.svg`, covering `silo-body` `y = 166..235`), `ModKitComposition` clipped the `spr_silo` crop with `CompositeOperator.DstIn` and composited the result onto an empty transparent canvas with `CompositeOperator.Over`. Inspection of the rendered and atlas-packed pixels with a uniform `(150, 155, 148, 255)` donor showed:
+   - `DstIn` kept exact RGB on all 702 antialiased partial-alpha pixels (and verified 0 RGB mismatches across `a = 1..255`),
+   - **both** `DstIn` and `Over` zeroed all 25,616 masked-out (`alpha = 0`) pixels to transparent black `(0, 0, 0, 0)`.
+   When GameMaker samples `silo-rim` with bilinear filtering over the identical `silo-body` rock, texel pairs straddling the masked edge interpolate toward `(0, 0, 0, 0)`. A 0.5-texel vertical blend over `(150, 155, 148)` produced 628 darkened pairs (up to `-38.75` channel drop, ~25% darker).
+   Both `GMImage` PNG round-tripping and `TextureGroupPacker` preserve RGB verbatim on `alpha = 0` pixels.
+2. In `silo-body`, the translucent `shaft-shadow-mask` layer (`parts/shaft-shadow-mask.svg`, `tint: #d0d8d4`, `opacity: 0.62`, placed at `(638, 238)`) has a nearly flat top edge (`M15 4c48 14 131 10 207-4`) directly below the rim arc (`y = 238..242`), reading as a stray grey block.
+
+**Fix:**
+- In `src/Jamm.Core/ModKit/ModKitComposition.cs`, replaced `DstIn` with `ApplyAlphaMask` (straight-alpha multiplication preserving source RGB on every pixel, including `alpha = 0`) and used `CompositeOperator.Copy` when drawing an `alphaMask` layer onto an empty canvas. Opaque pixels, alpha values, collision masks, and unmasked/subsequent layers are unchanged.
+- Removed the `shaft-shadow-mask` layer from `silo-body.compose` in `examples/modkit/silo/jamm-mod.json` and deleted the unused `examples/modkit/silo/parts/shaft-shadow-mask.svg`.
+- Updated `tests/Jamm.Core.Tests/ModKitCompositionTests.cs` to assert RGB preservation on clipped-out pixels and added a regression test packing `examples/modkit/silo/parts/rim-mask.svg` through `TextureGroupPacker`/`GMImage` and verifying zero darkening under 0.5-texel vertical bilinear blending.
+- Package version remains `2.3.1`. Hatch, door travel, collision masks, rim occlusion, fish, and areas are unchanged.
+
+**Checks:**
+- `dotnet build -c Release`: 0 errors, 0 warnings in repo projects (6 pre-existing `NU1903` warnings in `external/UndertaleModTool/Underanalyzer`).
+- `dotnet test tests/Jamm.Core.Tests -c Release --no-build`: 706 passed, 0 failed, 19 skipped (opt-in real-file tests).
+- No in-game run was performed for this follow-up.

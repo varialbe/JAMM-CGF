@@ -129,6 +129,7 @@ internal sealed class ModKitComposition(UndertaleData data) : IDisposable
         canvas.ColorType = ColorType.TrueColorAlpha;
         try
         {
+            bool emptyCanvas = true;
             foreach (var (layer, index) in recipe.Frames[frame].Select((layer, i) => (layer, i)).OrderBy(p => p.layer.Z))
             {
                 try
@@ -138,7 +139,12 @@ internal sealed class ModKitComposition(UndertaleData data) : IDisposable
                     // Use wider sums so off-canvas positions cannot wrap.
                     if ((long)layer.X + image.Width > 0 && (long)layer.Y + image.Height > 0
                         && layer.X < recipe.Width && layer.Y < recipe.Height)
-                        canvas.Composite(image, layer.X, layer.Y, CompositeOperator.Over);
+                    {
+                        // Preserve RGB on alpha-0 pixels for a masked base layer so GPU filtering avoids dark seams.
+                        var op = emptyCanvas && layer.AlphaMask is not null ? CompositeOperator.Copy : CompositeOperator.Over;
+                        canvas.Composite(image, layer.X, layer.Y, op);
+                        emptyCanvas = false;
+                    }
                 }
                 catch (Exception ex) when (ex is InvalidDataException or MagickException or IOException or XmlException)
                 {
@@ -214,8 +220,7 @@ internal sealed class ModKitComposition(UndertaleData data) : IDisposable
             using var mask = LoadArtwork(maskPath);
             if (mask.Width != image.Width || mask.Height != image.Height)
                 throw new InvalidDataException($"Alpha mask '{Path.GetFileName(maskPath)}' must match the cropped layer's {image.Width}×{image.Height} size.");
-            mask.Alpha(AlphaOption.Set);
-            image.Composite(mask, 0, 0, CompositeOperator.DstIn);
+            ApplyAlphaMask(image, mask);
         }
         if (layer.PaletteMap.Count > 0)
             EditPixels(image, layer.PaletteMap, tint: null, opacity: 1);
@@ -243,6 +248,22 @@ internal sealed class ModKitComposition(UndertaleData data) : IDisposable
         }
         if (layer.Tones is { } tones)
             ApplyTones(image, tones);
+    }
+
+    private static void ApplyAlphaMask(MagickImage image, MagickImage mask)
+    {
+        mask.ColorSpace = ColorSpace.sRGB;
+        mask.ColorType = ColorType.TrueColorAlpha;
+        mask.SetBitDepth(8);
+        mask.Alpha(AlphaOption.Set);
+        using var imagePixels = image.GetPixels();
+        using var maskPixels = mask.GetPixels();
+        byte[] rgba = imagePixels.GetArea(0, 0, image.Width, image.Height)!;
+        ReadOnlySpan<byte> maskRgba = maskPixels.GetReadOnlyArea(0, 0, mask.Width, mask.Height);
+        // Multiply straight alpha directly so DstIn does not clear masked-out pixels to transparent black.
+        for (int i = 3; i < rgba.Length; i += 4)
+            rgba[i] = (byte)((rgba[i] * maskRgba[i] + 127) / 255);
+        imagePixels.SetArea(0, 0, image.Width, image.Height, rgba.AsSpan());
     }
 
     private static void ApplyTones(MagickImage image, ModKitSpriteTones tones)

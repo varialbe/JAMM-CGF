@@ -400,20 +400,6 @@
         {
           "from": "spr_silo",
           "crop": {
-            "x": 638,
-            "y": 238,
-            "w": 263,
-            "h": 143
-          },
-          "x": 638,
-          "y": 238,
-          "alphaMask": "parts/shaft-shadow-mask.svg",
-          "tint": "#d0d8d4",
-          "opacity": 0.62
-        },
-        {
-          "from": "spr_silo",
-          "crop": {
             "x": 646,
             "y": 24,
             "w": 29,
