@@ -103,7 +103,7 @@ internal static class WorldgenScene
             marker_hold_ticks = 0;
             entry_message_seen = 0;
             var file = file_text_open_write("{{Report}}");
-            file_text_write_string(file, "stage,boat_x,view_x,view_y,chunks,owned,instances,rock_hits,seed,first,last,fish,writes,clear_hits,bottom_hits,seam_hits,sonar_missing,sonar_visible,noise_alpha,inside,marker_label_shown,panel_visible,cave_sonar,lure_y,view3_x,view3_y,view3_w,view3_h,lure_in_view,entry_message,expected_ok");
+            file_text_write_string(file, "stage,boat_x,view_x,view_y,chunks,owned,instances,rock_hits,seed,first,last,fish,writes,clear_hits,bottom_hits,seam_hits,sonar_missing,sonar_visible,noise_alpha,inside,marker_label_shown,panel_visible,cave_sonar,lure_y,view3_x,view3_y,view3_w,view3_h,lure_in_view,entry_message,expected_ok,label_x,label_y,label_w,label_h");
             file_text_writeln(file);
             file_text_close(file);
             """);
@@ -484,6 +484,30 @@ internal static class WorldgenScene
                     }
                 }
             }
+            var label_x = -1;
+            var label_y = -1;
+            var label_w = 0;
+            var label_h = 0;
+            var label_drawn = 0;
+            if (variable_instance_exists(ocean, "ocean_label_x")) label_x = round(ocean.ocean_label_x);
+            if (variable_instance_exists(ocean, "ocean_label_y")) label_y = round(ocean.ocean_label_y);
+            if (variable_instance_exists(ocean, "ocean_label_w")) label_w = round(ocean.ocean_label_w);
+            if (variable_instance_exists(ocean, "ocean_label_h")) label_h = round(ocean.ocean_label_h);
+            if (variable_instance_exists(ocean, "ocean_label_visible")) label_drawn = ocean.ocean_label_visible ? 1 : 0;
+            var gui_w = display_get_gui_width();
+            var gui_h = display_get_gui_height();
+            var sonar_x1 = gui_w * (605 / 800);
+            var sonar_y1 = gui_h * (10 / 480);
+            var sonar_x2 = gui_w * (790 / 800);
+            var sonar_y2 = gui_h * (195 / 480);
+            var label_in_gui = (label_w > 0 && label_h > 0 &&
+                label_x >= 0 && label_y >= 0 &&
+                label_x + label_w <= gui_w &&
+                label_y + label_h <= gui_h);
+            var label_hits_sonar = (label_w > 0 && label_h > 0 &&
+                label_x < sonar_x2 && label_x + label_w > sonar_x1 &&
+                label_y < sonar_y2 && label_y + label_h > sonar_y1);
+            var label_ok = (!marker_label_shown) || (label_drawn && label_in_gui && !label_hits_sonar);
             var expected_ok = -1;
             if (label == "sonar_vanilla_far") expected_ok = (!inside && noise_alpha > 0) ? 1 : 0;
             else if (label == "sonar_vanilla_deep") expected_ok = (!inside && !panel_visible) ? 1 : 0;
@@ -492,6 +516,7 @@ internal static class WorldgenScene
                 expected_ok = (panel_visible && noise_alpha == 0 && lure_in_view && cave_sonar == 0) ? 1 : 0;
             else if (label == "sonar_ocean_advanced") expected_ok = (panel_visible && cave_sonar == 1 && lure_in_view) ? 1 : 0;
             else if (label == "marker_entry") expected_ok = (marker_label_shown && entry_message) ? 1 : 0;
+            if (expected_ok == 1 && !label_ok) expected_ok = 0;
             var rock_hits = 0;
             var clear_hits = 0;
             var bottom_hits = 0;
@@ -549,6 +574,7 @@ internal static class WorldgenScene
             row += "," + string(panel_visible) + "," + string(cave_sonar) + "," + string(lure_y);
             row += "," + string(round(view_xview[3])) + "," + string(round(view_yview[3])) + "," + string(round(view_wview[3])) + "," + string(round(view_hview[3]));
             row += "," + string(lure_in_view) + "," + string(entry_message) + "," + string(expected_ok);
+            row += "," + string(label_x) + "," + string(label_y) + "," + string(label_w) + "," + string(label_h);
             file_text_write_string(file, row);
             file_text_writeln(file);
             file_text_close(file);

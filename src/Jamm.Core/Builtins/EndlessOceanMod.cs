@@ -93,6 +93,11 @@ public static class EndlessOceanMod
             ocean_hint_shown = false;
             ocean_label_chunk_cached = -1;
             ocean_label_biome_name = "";
+            ocean_label_visible = 0;
+            ocean_label_x = -1;
+            ocean_label_y = -1;
+            ocean_label_w = 0;
+            ocean_label_h = 0;
             """);
         Queue(EventType.Other, (uint)EventSubtypeOther.RoomStart, FormattableString.Invariant($$"""
             if (ds_exists(ocean_chunks, ds_type_map)) exit;

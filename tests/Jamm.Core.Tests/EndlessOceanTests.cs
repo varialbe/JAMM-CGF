@@ -445,6 +445,7 @@ public sealed class EndlessOceanTests
             var buoySprite = new UndertaleSprite { Name = data.Strings.MakeString("spr_test_buoy"), Width = 32, Height = 64 };
             data.Sprites.Add(buoySprite);
             data.GameObjects.ByName("BuoyAbstract")!.Sprite = buoySprite;
+            data.Fonts.Add(new UndertaleFont { Name = data.Strings.MakeString("fnt_babyVerySmall") });
             AddSonarPatchFixtures(data, null);
             var boatCreateCompiler = new CompileGroup(data);
             boatCreateCompiler.QueueCodeReplace(data.GameObjects.ByName("Boat7")!.EventHandlerFor(EventType.Create, 0u, data), "boost_radar = 1;\nMAX_X = 65000;");
@@ -487,6 +488,33 @@ public sealed class EndlessOceanTests
 
             string compiledSonar = ModObjects.Decompile(data, data.Code.ByName("gml_Script_jamm_fish_sonar_init")!);
             Assert.DoesNotMatch(@"\b(132|135|225|238|242|334|424|429|430)\b", compiledSonar);
+
+            string compiledLabel = ModObjects.Decompile(data, data.Code.ByName("gml_Object_obj_jmk_endless_ocean_Draw_64")!);
+            Assert.Contains("fnt_babyVerySmall", compiledLabel);
+            Assert.Contains("draw_text_transformed", compiledLabel);
+            Assert.Contains("draw_get_color", compiledLabel);
+            Assert.Contains("draw_get_alpha", compiledLabel);
+            Assert.Contains("draw_set_alpha(1)", compiledLabel);
+            Assert.Contains("draw_set_font(prev_font)", compiledLabel);
+            Assert.Contains("draw_set_halign(prev_halign)", compiledLabel);
+            Assert.Contains("draw_set_valign(prev_valign)", compiledLabel);
+            Assert.Contains("draw_set_color(prev_color)", compiledLabel);
+            Assert.Contains("draw_set_alpha(prev_alpha)", compiledLabel);
+            Assert.Contains("\"ENDLESS OCEAN - \"", compiledLabel);
+            Assert.Contains("ocean_label_visible", compiledLabel);
+            Assert.Contains("ocean_label_x", compiledLabel);
+            Assert.Contains("ocean_label_y", compiledLabel);
+            Assert.Contains("ocean_label_w", compiledLabel);
+            Assert.Contains("ocean_label_h", compiledLabel);
+            Assert.DoesNotContain("Transition", compiledLabel);
+            Assert.DoesNotContain("·", compiledLabel);
+
+            string compiledCreate = ModObjects.Decompile(data, data.Code.ByName("gml_Object_obj_jmk_endless_ocean_Create_0")!);
+            Assert.Contains("ocean_label_visible = 0", compiledCreate);
+            Assert.Contains("ocean_label_x = -1", compiledCreate);
+            Assert.Contains("ocean_label_y = -1", compiledCreate);
+            Assert.Contains("ocean_label_w = 0", compiledCreate);
+            Assert.Contains("ocean_label_h = 0", compiledCreate);
 
             var atlas = data.Sprites.ByName("spr_jmk_ocean_underlay_tex");
             Assert.NotNull(atlas);
@@ -557,7 +585,7 @@ public sealed class EndlessOceanTests
         string drawGuiEnd = ModObjects.Decompile(output, output.Code.ByName("gml_Object_obj_jamm_bench_worldgen_Draw_75")!);
 
         const string expectedHeader =
-            "stage,boat_x,view_x,view_y,chunks,owned,instances,rock_hits,seed,first,last,fish,writes,clear_hits,bottom_hits,seam_hits,sonar_missing,sonar_visible,noise_alpha,inside,marker_label_shown,panel_visible,cave_sonar,lure_y,view3_x,view3_y,view3_w,view3_h,lure_in_view,entry_message,expected_ok";
+            "stage,boat_x,view_x,view_y,chunks,owned,instances,rock_hits,seed,first,last,fish,writes,clear_hits,bottom_hits,seam_hits,sonar_missing,sonar_visible,noise_alpha,inside,marker_label_shown,panel_visible,cave_sonar,lure_y,view3_x,view3_y,view3_w,view3_h,lure_in_view,entry_message,expected_ok,label_x,label_y,label_w,label_h";
         Assert.Contains(expectedHeader, create);
 
         foreach (string code in new[] { create, beginStep, endStep, user0, drawGuiEnd })
@@ -596,6 +624,16 @@ public sealed class EndlessOceanTests
         Assert.Contains("view_yview[3]", user0);
         Assert.Contains("view_wview[3]", user0);
         Assert.Contains("view_hview[3]", user0);
+        Assert.Contains("ocean_label_x", user0);
+        Assert.Contains("ocean_label_y", user0);
+        Assert.Contains("ocean_label_w", user0);
+        Assert.Contains("ocean_label_h", user0);
+        Assert.Contains("ocean_label_visible", user0);
+        Assert.Contains("display_get_gui_width()", user0);
+        Assert.Contains("display_get_gui_height()", user0);
+        Assert.Contains("label_in_gui", user0);
+        Assert.Contains("label_hits_sonar", user0);
+        Assert.Contains("label_ok", user0);
         Assert.Contains("expected_ok", user0);
     }
 

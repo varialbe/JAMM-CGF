@@ -243,3 +243,25 @@ Updated the validation route in `tools/Jamm.ModMaker/WorldgenScene.cs` (showcase
 - `dotnet build -c Release -m:1 --no-restore` — passed, 0 errors, 0 warnings in our projects (4 pre-existing `NU1903` warnings in `external/UndertaleModTool/Underanalyzer`). An initial parallel build hit transient MSBuild child-node exits (`MSB4166`).
 - `dotnet test tests/Jamm.Core.Tests -c Release --no-build` — passed: 706 passed, 0 failed, 19 skipped (optional real-file tests unset), total 725, 42 s.
 - No game launch or in-game run was performed.
+
+## HUD label fix (2026-12-26)
+
+In-game captures (`ocean.jpg`) showed three bugs in `src/Jamm.Core/Builtins/Worldgen/ocean_label.gml`:
+
+1. It drew with whatever font, alignment, and alpha were active (turning huge while a `Message` existed, overflowing both screen edges and covering the sonar).
+2. It sat at the top centre, overlapping the vanilla boat box (`Boat / Fish: 0/15 / Value: $0`, documented near `view-x + 300, view-y + 8` in `docs/reports/phase17.md`) and risking overlap with the top-right sonar panel (about `x 605..790, y 10..195` at 800×480).
+3. It used `·` (missing from the font, rendered as wide blanks) and showed internal wording `"Transition"` before the content chunks.
+
+### Changes
+
+- **`src/Jamm.Core/Builtins/Worldgen/ocean_label.gml`**:
+  - Explicitly sets `fnt_babyVerySmall` via symbol lookup (`asset_get_index` + `asset_get_type` + `font_exists`, falling back to `-1` on synthetic archives without that font), `fa_left`, `fa_top`, and alpha `1`, then restores the prior color, alpha, and (when tracked by `HudRuntime`) `global.jamm_hud_font` / `jamm_hud_halign` / `jamm_hud_valign` (else `-1` / `fa_left` / `fa_top`).
+  - Anchors top-left with GUI-scaled margins (`max(8, round(gui_w * 0.015))`, `max(8, round(gui_h * 0.025))`), clear of the top-centre boat box, top-right sonar panel, bottom level bar/rod slots, right-side quest column, and submarine HUD (`y >= 62` in `examples/modkit/submarine/hooks/draw-gui.gml`). Note: the legacy `data.win` archive is not present locally, so vanilla `Wallet_Draw_0` / `BoatData_Draw_0` GML could not be re-read directly; occupied zones come from `ocean.jpg` and `docs/reports/phase17.md` / `phase19.md`.
+  - Scales with GUI size (`max(0.5, min(gui_w / 800, gui_h / 480))`) via `draw_text_transformed` and clamps scale down so the full outlined bounding box never exceeds `40 %` of `gui_w` (and stays within GUI margins).
+  - Replaces `·` with `" - "` and leaves the biome suffix blank in the transition zone (`"ENDLESS OCEAN - 3.0 km"`); real biome names remain (`" - Sandy Shelf"`, `" - Rocky Slope"`, `" - Deep Trench"`).
+  - Publishes `ocean_label_visible`, `ocean_label_x`, `ocean_label_y`, `ocean_label_w`, and `ocean_label_h` on `obj_jmk_endless_ocean` (reset to `0, -1, -1, 0, 0` on early exit and initialized in `Create_0`).
+- **`src/Jamm.Core/Builtins/EndlessOceanMod.cs`**: initializes those five `ocean_label_*` fields in `obj_jmk_endless_ocean` `Create_0`.
+- **`tools/Jamm.ModMaker/WorldgenScene.cs`**: appends `label_x,label_y,label_w,label_h` to the validation CSV header and rows, and sets `expected_ok = 0` when a shown ocean label is not drawn, leaves the GUI (`label_in_gui`), or intersects the GUI-scaled sonar panel rectangle (`605..790 × 10..195` at 800×480).
+- **Tests**: extended `tests/Jamm.Core.Tests/EndlessOceanTests.cs` (compiling `ocean_label.gml` with `fnt_babyVerySmall` and asserting the new `WorldgenScene` CSV columns and bounds checks) and added a `vm` runtime test for `ocean_label.gml` in `tests/worldgen/chunks.test.mjs`.
+
+Sonar, world generation, saves, and entry messages were not changed.

@@ -392,3 +392,118 @@ test('underlay and slope caps are world-aligned across strip boundaries with no 
         assert.ok(match, `Expected matching vertex at (${cv.x}, ${cv.y}) with uv (${cv.u}, ${cv.v})`);
     }
 });
+
+test('HUD label sets and restores draw state, omits Transition, scales to GUI width, and avoids HUD boxes', () => {
+    const labelPath = new URL('../../src/Jamm.Core/Builtins/Worldgen/ocean_label.gml', import.meta.url);
+    const labelBody = readFileSync(labelPath, 'utf8').replace(/\bexit;/g, 'return;');
+    const makeHarness = ({ guiW, guiH, distancePx, biome = 0, inside = true, hideUi = false, charW = 8, lineH = 14, hasHudGlobals = true }) => {
+        const calls = [];
+        const state = {
+            font: hasHudGlobals ? 77 : 99,
+            halign: hasHudGlobals ? 1 : 2,
+            valign: hasHudGlobals ? 1 : 2,
+            color: 1234,
+            alpha: 0.4,
+        };
+        const girl = { x: start + distancePx, hide_ui: hideUi };
+        const global = hasHudGlobals ? { jamm_hud_font: state.font, jamm_hud_halign: state.halign, jamm_hud_valign: state.valign } : {};
+        const self = {
+            ocean_start: start,
+            ocean_seed: seed,
+            ocean_anchor_y: anchor,
+            room_height: bottom,
+            ocean_content_chunk: content,
+            ocean_label_chunk_cached: -1,
+            ocean_label_biome_name: '',
+            ocean_label_visible: 0,
+            ocean_label_x: -1,
+            ocean_label_y: -1,
+            ocean_label_w: 0,
+            ocean_label_h: 0,
+        };
+        const ctx = vm.createContext({
+            Girl: 'Girl',
+            obj_jmk_endless_ocean: 'obj_jmk_endless_ocean',
+            asset_font: 5,
+            fa_left: 0,
+            fa_top: 0,
+            c_black: 0,
+            c_white: 16777215,
+            global,
+            floor: Math.floor,
+            ceil: Math.ceil,
+            round: Math.round,
+            min: Math.min,
+            max: Math.max,
+            string_format: (n, _tot, dec) => n.toFixed(dec),
+            string_width: text => text.length * charW,
+            string_height: () => lineH,
+            instance_exists: obj => obj === 'Girl' || obj === 'obj_jmk_endless_ocean',
+            instance_find: obj => (obj === 'Girl' ? girl : self),
+            jmk_endless_ocean_inside: () => inside,
+            jmk_endless_ocean_floor: () => anchor,
+            jmk_endless_ocean_biome: () => biome,
+            display_get_gui_width: () => guiW,
+            display_get_gui_height: () => guiH,
+            variable_global_exists: name => Object.prototype.hasOwnProperty.call(global, name),
+            asset_get_index: name => (name === 'fnt_babyVerySmall' ? 12 : -1),
+            asset_get_type: name => (name === 'fnt_babyVerySmall' ? 5 : -1),
+            font_exists: id => id === 12,
+            draw_get_color: () => state.color,
+            draw_get_alpha: () => state.alpha,
+            draw_set_font: v => { state.font = v; },
+            draw_set_halign: v => { state.halign = v; },
+            draw_set_valign: v => { state.valign = v; },
+            draw_set_color: v => { state.color = v; },
+            draw_set_alpha: v => { state.alpha = v; },
+            draw_text_transformed: (x, y, text, sx, sy, angle) => {
+                calls.push({ x, y, text, sx, sy, angle, font: state.font, halign: state.halign, valign: state.valign, color: state.color, alpha: state.alpha });
+            },
+        });
+        new vm.Script(`function draw_label() { with (this) { ${labelBody} } }`, { filename: labelPath.pathname }).runInContext(ctx);
+        ctx.draw_label.call(self);
+        return { self, state, calls };
+    };
+
+    // Transition biome at 800x480 with an active Message-like draw state.
+    const trans = makeHarness({ guiW: 800, guiH: 480, distancePx: 3000, hasHudGlobals: true });
+    assert.equal(trans.self.ocean_label_visible, 1);
+    assert.equal(trans.calls.length, 5);
+    const main = trans.calls[4];
+    assert.equal(main.text, 'ENDLESS OCEAN - 3.0 km');
+    assert.doesNotMatch(main.text, /Transition|·/);
+    assert.equal(main.font, 12);
+    assert.equal(main.halign, 0);
+    assert.equal(main.valign, 0);
+    assert.equal(main.alpha, 1);
+    assert.equal(main.color, 16777215);
+    assert.deepEqual(trans.state, { font: 77, halign: 1, valign: 1, color: 1234, alpha: 0.4 });
+    assert.ok(trans.self.ocean_label_x >= 0 && trans.self.ocean_label_y >= 0);
+    assert.ok(trans.self.ocean_label_w <= 800 * 0.40);
+    assert.ok(trans.self.ocean_label_x + trans.self.ocean_label_w < 350); // left of boat box
+    assert.ok(trans.self.ocean_label_y + trans.self.ocean_label_h < 62); // above submarine HUD
+
+    // Wide real-biome label scales down to <= 40% of GUI width and keeps biome name.
+    const real = makeHarness({ guiW: 800, guiH: 480, distancePx: 50000, biome: 0, charW: 12, hasHudGlobals: false });
+    assert.equal(real.calls[4].text, 'ENDLESS OCEAN - 50.0 km - Sandy Shelf');
+    assert.ok(real.calls[4].sx < 1 && real.calls[4].sx === real.calls[4].sy);
+    assert.ok(real.self.ocean_label_w <= Math.floor(800 * 0.40));
+    assert.ok(real.self.ocean_label_x + real.self.ocean_label_w <= 800);
+    assert.ok(!(real.self.ocean_label_x < 790 && real.self.ocean_label_x + real.self.ocean_label_w > 605 &&
+        real.self.ocean_label_y < 195 && real.self.ocean_label_y + real.self.ocean_label_h > 10));
+    assert.deepEqual(real.state, { font: -1, halign: 0, valign: 0, color: 1234, alpha: 0.4 });
+
+    // Larger GUI (1200x720) scales text up proportionally while respecting the 40% width cap.
+    const large = makeHarness({ guiW: 1200, guiH: 720, distancePx: 3000, charW: 6 });
+    assert.equal(large.calls[4].sx, 1.5);
+    assert.ok(large.self.ocean_label_w <= Math.floor(1200 * 0.40));
+
+    // Hidden outside ocean or when UI is hidden.
+    const hidden = makeHarness({ guiW: 800, guiH: 480, distancePx: 3000, inside: false });
+    assert.equal(hidden.calls.length, 0);
+    assert.equal(hidden.self.ocean_label_visible, 0);
+    assert.equal(hidden.self.ocean_label_x, -1);
+    assert.equal(hidden.self.ocean_label_y, -1);
+    assert.equal(hidden.self.ocean_label_w, 0);
+    assert.equal(hidden.self.ocean_label_h, 0);
+});
