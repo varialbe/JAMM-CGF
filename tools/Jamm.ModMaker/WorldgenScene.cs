@@ -41,13 +41,28 @@ internal static class WorldgenScene
             QueueValidation(Queue, dismiss);
         }
 
-        Queue(EventType.Draw, (uint)EventSubtypeDraw.DrawGUIEnd, """
-            if (shot != "")
-            {
-                screen_save("jamm_worldgen_" + shot + ".png");
-                shot = "";
-            }
-            """);
+        Queue(EventType.Draw, (uint)EventSubtypeDraw.DrawGUIEnd, showcase
+            ? """
+              if (shot != "")
+              {
+                  screen_save("jamm_worldgen_" + shot + ".png");
+                  shot = "";
+              }
+              """
+            : """
+              if (pending_label != "")
+              {
+                  label = pending_label;
+                  event_user(0);
+                  shot = pending_label;
+                  pending_label = "";
+              }
+              if (shot != "")
+              {
+                  screen_save("jamm_worldgen_" + shot + ".png");
+                  shot = "";
+              }
+              """);
         ModObjects.Compile(compiler);
         ModObjects.PlaceInstance(data, "NewWorld", probe, first: false);
 
@@ -78,11 +93,17 @@ internal static class WorldgenScene
             stage = 0;
             ticks = 0;
             shot = "";
+            pending_label = "";
             target = 0;
+            target_lure_y = 0;
             chunk_at_stop = -1;
             lamp = noone;
+            saved_boost_radar = -1;
+            marker_phase = 0;
+            marker_hold_ticks = 0;
+            entry_message_seen = 0;
             var file = file_text_open_write("{{Report}}");
-            file_text_write_string(file, "stage,boat_x,view_x,view_y,chunks,owned,instances,rock_hits,seed,first,last,fish,writes,clear_hits,bottom_hits,seam_hits,sonar_missing,sonar_visible,noise_alpha,inside,marker_label_shown");
+            file_text_write_string(file, "stage,boat_x,view_x,view_y,chunks,owned,instances,rock_hits,seed,first,last,fish,writes,clear_hits,bottom_hits,seam_hits,sonar_missing,sonar_visible,noise_alpha,inside,marker_label_shown,panel_visible,cave_sonar,lure_y,view3_x,view3_y,view3_w,view3_h,lure_in_view,entry_message,expected_ok");
             file_text_writeln(file);
             file_text_close(file);
             """);
@@ -94,7 +115,7 @@ internal static class WorldgenScene
             var sonar_advanced = noone;
             if (sonar_advanced_object >= 0 && instance_exists(sonar_advanced_object))
                 sonar_advanced = instance_find(sonar_advanced_object, 0);
-            if (sonar_advanced != noone) sonar_advanced.active = 0;
+            if (stage != 16 && sonar_advanced != noone) sonar_advanced.active = 0;
             if (stage == 0)
             {
                 if (!instance_exists(SaveManager) || !SaveManager.loaded || ticks < 6) exit;
@@ -102,14 +123,13 @@ internal static class WorldgenScene
                 if (instance_exists(SonarPanel))
                 {
                     SonarPanel.active = 1;
-                    SonarPanel.shouldDraw = 1;
                 }
-                view_visible[3] = 1;
                 {{FindCheckpoints}}
                 window_set_fullscreen(false);
                 window_set_size(1200, 720);
                 with (Boat) instance_destroy();
                 var boat = instance_create(0, 1294, Boat7);
+                if (variable_instance_exists(boat, "boost_radar")) saved_boost_radar = boat.boost_radar;
                 stock_limit = boat.MAX_X;
                 Girl.level = max(25, Girl.level);
                 Girl.boatMessageShown = 1;
@@ -218,16 +238,168 @@ internal static class WorldgenScene
                     {
                         label = "returned";
                         event_user(0);
-                        game_end();
+                        Boat.move_left = 0;
+                        Boat.move_right = 0;
+                        stage = 10;
+                        ticks = 0;
                     }
                 }
             }
+            else if (stage >= 10 && stage <= 16)
+            {
+                var sonar_label = "";
+                var sonar_x = ocean.ocean_start + 3000;
+                var sonar_y = 3000;
+                var use_advanced = 0;
+                if (stage == 10) { sonar_label = "sonar_vanilla_far"; sonar_x = ocean.ocean_start - 6000; sonar_y = 3500; }
+                else if (stage == 11) { sonar_label = "sonar_vanilla_deep"; sonar_x = ocean.ocean_start - 6000; sonar_y = 7000; }
+                else if (stage == 12) { sonar_label = "sonar_ocean_shallow"; sonar_y = 3000; }
+                else if (stage == 13) { sonar_label = "sonar_ocean_5000"; sonar_y = 5000; }
+                else if (stage == 14) { sonar_label = "sonar_ocean_8000"; sonar_y = 8000; }
+                else if (stage == 15) { sonar_label = "sonar_ocean_12000"; sonar_y = 12000; }
+                else if (stage == 16) { sonar_label = "sonar_ocean_advanced"; sonar_y = 8000; use_advanced = 1; }
 
-            if (ticks > 180)
+                target = sonar_x;
+                target_lure_y = sonar_y;
+                chunk_at_stop = -1;
+                if (ticks == 1) event_user(1);
+                if (instance_exists(CatSwim)) with (CatSwim) instance_destroy();
+                if (lamp != noone && instance_exists(lamp))
+                {
+                    with (lamp) instance_destroy();
+                    lamp = noone;
+                }
+                Camera.hold_position = 0;
+                Girl.hide_ui = 0;
+                Boat.move_left = 0;
+                Boat.move_right = 0;
+                Girl.x = target;
+                Girl.hspeed_base = 0;
+                Girl.hspeed = 0;
+                Boat.x = target;
+                if (instance_exists(Boat))
+                {
+                    var sonar_boat = instance_find(Boat, 0);
+                    if (variable_instance_exists(sonar_boat, "boost_radar")) sonar_boat.boost_radar = 0;
+                }
+                if (!instance_exists(SonarPanel)) instance_create(0, 0, SonarPanel);
+                SonarPanel.active = 1;
+                if (use_advanced)
+                {
+                    if (sonar_advanced == noone && sonar_advanced_object >= 0)
+                        sonar_advanced = instance_create(0, 0, sonar_advanced_object);
+                    if (sonar_advanced != noone) sonar_advanced.active = 1;
+                }
+                else if (sonar_advanced != noone)
+                {
+                    sonar_advanced.active = 0;
+                }
+                if (instance_exists(Lure))
+                {
+                    Lure.state = 2;
+                    Lure.x = target;
+                    Lure.y = target_lure_y;
+                    Lure.hspeed = 0;
+                    Lure.vspeed = 0;
+                    Lure.speed = 0;
+                    Lure.fish = noone;
+                }
+                if (ticks == 22) pending_label = sonar_label;
+                if (ticks == 24)
+                {
+                    stage += 1;
+                    ticks = 0;
+                }
+            }
+            else if (stage == 17)
+            {
+                chunk_at_stop = -1;
+                if (instance_exists(CatSwim)) with (CatSwim) instance_destroy();
+                if (lamp != noone && instance_exists(lamp))
+                {
+                    with (lamp) instance_destroy();
+                    lamp = noone;
+                }
+                Camera.hold_position = 0;
+                Girl.hide_ui = 0;
+                if (!instance_exists(SonarPanel)) instance_create(0, 0, SonarPanel);
+                SonarPanel.active = 1;
+                if (sonar_advanced != noone) sonar_advanced.active = 0;
+                if (instance_exists(Boat) && saved_boost_radar >= 0)
+                {
+                    var marker_boat = instance_find(Boat, 0);
+                    if (variable_instance_exists(marker_boat, "boost_radar")) marker_boat.boost_radar = saved_boost_radar;
+                }
+                if (marker_phase == 0)
+                {
+                    target = ocean.ocean_start - 500;
+                    if (ticks == 1) event_user(1);
+                    Boat.move_left = 0;
+                    Boat.move_right = 0;
+                    Girl.x = target;
+                    Girl.hspeed_base = 0;
+                    Girl.hspeed = 0;
+                    Boat.x = target;
+                    if (instance_exists(Lure))
+                    {
+                        Lure.state = 0;
+                        Lure.x = target;
+                    }
+                    if (ticks == 22)
+                    {
+                        marker_phase = 1;
+                        entry_message_seen = 0;
+                        marker_hold_ticks = 0;
+                        target = ocean.ocean_start - 150;
+                        event_user(1);
+                        if (instance_exists(Lure)) Lure.state = 0;
+                    }
+                }
+                else if (marker_phase == 1)
+                {
+                    Boat.move_left = 0;
+                    Boat.move_right = 1;
+                    if (Girl.x >= ocean.ocean_start + 50)
+                    {
+                        marker_phase = 2;
+                        marker_hold_ticks = 0;
+                        Boat.move_right = 0;
+                    }
+                }
+                else if (marker_phase == 2)
+                {
+                    Boat.move_left = 0;
+                    Boat.move_right = 0;
+                    marker_hold_ticks += 1;
+                    if (marker_hold_ticks == 20) pending_label = "marker_entry";
+                    if (marker_hold_ticks == 22) game_end();
+                }
+            }
+
+            if ((stage < 17 && ticks > 180) || (stage == 17 && ticks > 300))
             {
                 label = "stalled_" + string(stage);
                 event_user(0);
                 game_end();
+            }
+            """);
+        queue(EventType.Step, (uint)EventSubtypeStep.EndStep, """
+            if (stage == 17 && marker_phase >= 1 && !entry_message_seen)
+            {
+                var msg_obj = asset_get_index("obj_jmk_endless_ocean_message");
+                if (msg_obj >= 0)
+                {
+                    var msg_count = instance_number(msg_obj);
+                    for (var mi = 0; mi < msg_count; mi += 1)
+                    {
+                        var msg_inst = instance_find(msg_obj, mi);
+                        if (instance_exists(msg_inst) && variable_instance_exists(msg_inst, "text") && msg_inst.text == "Endless Ocean")
+                        {
+                            entry_message_seen = 1;
+                            break;
+                        }
+                    }
+                }
             }
             """);
         queue(EventType.Other, (uint)EventSubtypeOther.User1, """
@@ -265,6 +437,10 @@ internal static class WorldgenScene
             }
             var sonar_visible = 0;
             var noise_alpha = -1;
+            var panel_visible = view_visible[3] ? 1 : 0;
+            var cave_sonar = -1;
+            var lure_y = -1;
+            var lure_in_view = 0;
             var sonar_panel_object = asset_get_index("SonarPanel");
             var sonar_lure_object = asset_get_index("Lure");
             var sonar_advanced_object = asset_get_index("SonarPanelAdvanced");
@@ -279,9 +455,43 @@ internal static class WorldgenScene
                 sonar_visible = view_visible[3] && sonar_panel.active && sonar_lure.deep &&
                     (sonar_advanced == noone || !sonar_advanced.active);
                 if (variable_instance_exists(sonar_panel, "noise_alpha")) noise_alpha = sonar_panel.noise_alpha;
+                if (variable_instance_exists(sonar_panel, "cave_sonar")) cave_sonar = sonar_panel.cave_sonar ? 1 : 0;
+            }
+            else if (sonar_panel != noone && variable_instance_exists(sonar_panel, "cave_sonar"))
+            {
+                cave_sonar = sonar_panel.cave_sonar ? 1 : 0;
+            }
+            if (sonar_lure != noone)
+            {
+                lure_y = round(sonar_lure.y);
+                lure_in_view = (sonar_lure.x >= view_xview[3] && sonar_lure.x <= view_xview[3] + view_wview[3] &&
+                    sonar_lure.y >= view_yview[3] && sonar_lure.y <= view_yview[3] + view_hview[3]) ? 1 : 0;
             }
             var inside = jmk_endless_ocean_inside();
             var marker_label_shown = inside && instance_exists(Girl) && !Girl.hide_ui;
+            var entry_message = (label == "marker_entry" && entry_message_seen) ? 1 : 0;
+            var msg_obj = asset_get_index("obj_jmk_endless_ocean_message");
+            if (!entry_message && msg_obj >= 0)
+            {
+                var msg_count = instance_number(msg_obj);
+                for (var mi = 0; mi < msg_count; mi += 1)
+                {
+                    var msg_inst = instance_find(msg_obj, mi);
+                    if (instance_exists(msg_inst) && variable_instance_exists(msg_inst, "text") && msg_inst.text == "Endless Ocean")
+                    {
+                        entry_message = 1;
+                        break;
+                    }
+                }
+            }
+            var expected_ok = -1;
+            if (label == "sonar_vanilla_far") expected_ok = (!inside && noise_alpha > 0) ? 1 : 0;
+            else if (label == "sonar_vanilla_deep") expected_ok = (!inside && !panel_visible) ? 1 : 0;
+            else if (label == "sonar_ocean_shallow") expected_ok = (panel_visible && noise_alpha == 0 && inside) ? 1 : 0;
+            else if (label == "sonar_ocean_5000" || label == "sonar_ocean_8000" || label == "sonar_ocean_12000")
+                expected_ok = (panel_visible && noise_alpha == 0 && lure_in_view && cave_sonar == 0) ? 1 : 0;
+            else if (label == "sonar_ocean_advanced") expected_ok = (panel_visible && cave_sonar == 1 && lure_in_view) ? 1 : 0;
+            else if (label == "marker_entry") expected_ok = (marker_label_shown && entry_message) ? 1 : 0;
             var rock_hits = 0;
             var clear_hits = 0;
             var bottom_hits = 0;
@@ -336,6 +546,9 @@ internal static class WorldgenScene
             row += "," + string(ds_list_size(generated_fish)) + "," + string(writes);
             row += "," + string(clear_hits) + "," + string(bottom_hits) + "," + string(seam_hits) + "," + string(sonar_missing);
             row += "," + string(sonar_visible) + "," + string(noise_alpha) + "," + string(inside) + "," + string(marker_label_shown);
+            row += "," + string(panel_visible) + "," + string(cave_sonar) + "," + string(lure_y);
+            row += "," + string(round(view_xview[3])) + "," + string(round(view_yview[3])) + "," + string(round(view_wview[3])) + "," + string(round(view_hview[3]));
+            row += "," + string(lure_in_view) + "," + string(entry_message) + "," + string(expected_ok);
             file_text_write_string(file, row);
             file_text_writeln(file);
             file_text_close(file);
