@@ -57,16 +57,22 @@ internal sealed class SemanticCode
             var existing = changes["code"].Added.Concat(changes["code"].Changed).ToDictionary(a => a.Name, StringComparer.Ordinal);
             List<AssetPatch> added = [], changed = [];
             int index = 0;
+            Dictionary<string, CodeText> named = new(StringComparer.Ordinal);
+            foreach (var (name, text) in Mods[i])
+            {
+                string source = existing.GetValueOrDefault(name)?.ModCode is { } patchCode
+                    ? SemanticReferences.NameTypedLiterals(legacy ? AssetSymbols.QualifyLegacyNames(patchCode.Text, name, modNames[i]) : patchCode.Text, name, modNames[i])
+                    : SemanticReferences.NameTypedLiterals(text.Text, name, modNames[i]);
+                named[name] = (existing.GetValueOrDefault(name)?.ModCode ?? text) with
+                { Text = SemanticReferences.NameAddedAssetLiterals(source, name, baseNames, modNames[i], message => progress?.Invoke($"WARNING: {message}")) };
+            }
+            var types = new AssetTypeInference(named.ToDictionary(p => p.Key, p => p.Value.Text, StringComparer.Ordinal), baseNames, modNames[i],
+                existing.Keys.ToHashSet(StringComparer.Ordinal), patch.Mod.Name ?? patch.Mod.FileName);
             foreach (var (name, text) in Mods[i])
             {
                 Base.TryGetValue(name, out var before);
                 var asset = existing.GetValueOrDefault(name);
-                var effective = asset?.ModCode is { } patchCode
-                    ? patchCode with { Text = AssetSymbols.Qualify(SemanticReferences.NameAddedAssetLiterals(
-                        SemanticReferences.NameTypedLiterals(legacy ? AssetSymbols.QualifyLegacyNames(patchCode.Text, name, modNames[i]) : patchCode.Text, name, modNames[i]),
-                        name, baseNames, modNames[i], message => progress?.Invoke($"WARNING: {message}")), name, modNames[i], ambiguous) }
-                    : text with { Text = AssetSymbols.Qualify(SemanticReferences.NameAddedAssetLiterals(
-                        SemanticReferences.NameTypedLiterals(text.Text, name, modNames[i]), name, baseNames, modNames[i], message => progress?.Invoke($"WARNING: {message}")), name, modNames[i], ambiguous) };
+                var effective = named[name] with { Text = AssetSymbols.Qualify(types.Apply(name, named[name].Text), name, modNames[i], ambiguous) };
                 if (asset?.BaseCode is { } patchBase)
                     before = patchBase with { Text = AssetSymbols.Qualify(SemanticReferences.NameTypedLiterals(legacy ? AssetSymbols.QualifyLegacyNames(patchBase.Text, name, baseNames) : patchBase.Text, name, baseNames), name, baseNames, ambiguous) };
                 bool same = before is not null && before.Text == effective.Text && before.LocalsCount == effective.LocalsCount

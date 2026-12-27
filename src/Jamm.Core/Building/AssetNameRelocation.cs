@@ -136,7 +136,7 @@ internal static class AssetNameRelocation
                 if (modCode is { Format: "gml" })
                 {
                     if (HasUnsafeStringLookup(modCode.Text, oldName)) { unsafeWarning ??= $"code/{asset.Name} contains a dynamic string lookup of '{oldName}'"; return asset; }
-                    string changed = RewriteIdentifiers(modCode.Text, oldName, newName, out int count);
+                    string changed = RewriteIdentifiers(modCode.Text, family, oldName, newName, out int count);
                     if (count > 0) referenceCount += count;
                     string? parent = OwnedCodeName(modCode.Parent, family, oldName, newName);
                     string[] children = modCode.Children.Select(child => OwnedCodeName(child, family, oldName, newName) ?? child).ToArray();
@@ -234,12 +234,14 @@ internal static class AssetNameRelocation
             : null;
     }
 
-    private static string RewriteIdentifiers(string text, string oldName, string newName, out int count)
+    private static string RewriteIdentifiers(string text, string family, string oldName, string newName, out int count)
     {
-        var edits = GmlReferences.Tokens(text).Where(t => t.Kind == 'i' && t.Value == oldName)
-            .Select(t => (t.Start, t.Length)).ToArray();
+        var edits = GmlReferences.Tokens(text).Where(t => t.Kind == 'i')
+            .Select(t => (t.Start, t.Length, Value: t.Value == oldName ? newName
+                : AssetSymbols.IsLiteral(t.Value) && AssetSymbols.Parse(t.Value, out string f, out string n) && f == family && n == oldName
+                    ? AssetSymbols.LiteralSymbol(family, newName) : null)).Where(e => e.Value is not null).ToArray();
         var result = new StringBuilder(text);
-        foreach (var edit in edits.OrderByDescending(x => x.Start)) result.Remove(edit.Start, edit.Length).Insert(edit.Start, newName);
+        foreach (var edit in edits.OrderByDescending(x => x.Start)) result.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.Value);
         count = edits.Length;
         return result.ToString();
     }

@@ -31,6 +31,13 @@ public static class ConflictAnalyzer
         var areas = Building.AreaDeclarations.Diagnose(catalog.Patches, labels, rooms);
         if (areas.Count > 0) report = report with { Findings = [.. report.Findings, .. areas] };
         string[] modNames = patches.Select(Name).ToArray();
+        List<ConflictItem> saves = [];
+        if (catalog.Mapping.Length > 0)
+            for (int i = 0; i < patches.Count; i++)
+                foreach (var (script, error, added) in Building.CatalogRuntime.Diagnose(patches[i]))
+                    saves.Add(error is null
+                        ? new("AUTO", "catalog-save", "code", script, [modNames[i]], $"Additional Fishalog values ({string.Join(", ", added)}) are stored by fish name like the standard ones.")
+                        : new("CONFLICT", "catalog-save", "code", script, [modNames[i]], $"The build would stop here. {error}"));
         var renames = assetRelocation.Decisions.Select(d => new ConflictItem(d.StartsWith("WARNING", StringComparison.Ordinal) ? "WARNING" : "INFO",
             "relocation", "assets", "asset-name", modNames, d));
         List<ConflictItem> unlocks = [];
@@ -39,7 +46,7 @@ public static class ConflictAnalyzer
             cancellationToken.ThrowIfCancellationRequested();
             unlocks.AddRange(Building.LegacyItemUnlocks.Analyze(relocation.Patches[i]).Select(f => f.ToConflict(report.LoadOrder[i].Name)));
         }
-        return report with { Findings = [.. renames, .. report.Findings, .. unlocks] };
+        return report with { Findings = [.. renames, .. saves, .. report.Findings, .. unlocks] };
     }
 
     internal static ConflictReport AnalyzePrepared(

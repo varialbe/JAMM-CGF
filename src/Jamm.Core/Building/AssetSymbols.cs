@@ -13,18 +13,23 @@ namespace Jamm.Core.Building;
 internal static class AssetSymbols
 {
     private const string Prefix = "__cgfmm_asset_";
+    // Numbers that a mod author wrote instead of an asset name. They become numbers again when compiled.
+    private const string LiteralPrefix = "__cgfmm_literal_";
     internal static HashSet<string> Ambiguous(IEnumerable<IReadOnlyDictionary<string, string[]>> catalogs) => catalogs
         .SelectMany(c => c.SelectMany(t => t.Value.Select(n => (Name: n, Family: t.Key))))
         .GroupBy(x => x.Name, StringComparer.Ordinal).Where(g => g.Select(x => x.Family).Distinct().Count() > 1)
         .Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
     internal static string Symbol(string family, string name) => Prefix + family + "_" + Convert.ToHexString(Encoding.UTF8.GetBytes(name));
+    internal static string LiteralSymbol(string family, string name) => LiteralPrefix + Symbol(family, name)[Prefix.Length..];
+    internal static bool IsLiteral(string symbol) => symbol.StartsWith(LiteralPrefix, StringComparison.Ordinal);
     internal static bool Parse(string symbol, out string family, out string name)
     {
         family = name = "";
-        if (!symbol.StartsWith(Prefix, StringComparison.Ordinal)) return false;
-        int end = symbol.IndexOf('_', Prefix.Length);
+        string? prefix = symbol.StartsWith(Prefix, StringComparison.Ordinal) ? Prefix : IsLiteral(symbol) ? LiteralPrefix : null;
+        if (prefix is null) return false;
+        int end = symbol.IndexOf('_', prefix.Length);
         if (end < 0) return false;
-        family = symbol[Prefix.Length..end];
+        family = symbol[prefix.Length..end];
         try { name = Encoding.UTF8.GetString(Convert.FromHexString(symbol[(end + 1)..])); return true; }
         catch (FormatException) { return false; }
     }

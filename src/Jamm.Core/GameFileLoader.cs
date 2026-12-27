@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using UndertaleModLib;
+using UndertaleModLib.Models;
 
 namespace Jamm.Core;
 
@@ -42,6 +43,7 @@ public static class GameFileLoader
         try
         {
             var info = data.GeneralInfo ?? throw new InvalidDataException("The GEN8 game information chunk is missing.");
+            warnings.AddRange(RenameUnusedDuplicateCode(data));
             string detected = $"{info.Major}.{info.Minor}.{info.Release}.{info.Build}";
             var counts = new Dictionary<AssetKind, int>
             {
@@ -67,6 +69,42 @@ public static class GameFileLoader
             data.Dispose();
             throw;
         }
+    }
+
+    // Editors can leave a second code entry with the same name behind that nothing calls any more.
+    // Give it a name of its own, so the used entry can be matched. Two used entries remain an error.
+    internal static IReadOnlyList<string> RenameUnusedDuplicateCode(UndertaleData data)
+    {
+        if (data.Code is null) return [];
+        var duplicates = data.Code.GroupBy(c => c.Name.Content, StringComparer.Ordinal).Where(g => g.Count() > 1).ToArray();
+        if (duplicates.Length == 0) return [];
+        HashSet<UndertaleCode> used = new(ReferenceEqualityComparer.Instance);
+        foreach (var action in (data.GameObjects ?? []).SelectMany(o => o.Events).SelectMany(e => e).SelectMany(e => e.Actions)) Use(action.CodeId);
+        foreach (var action in (data.Timelines ?? []).SelectMany(t => t.Moments).SelectMany(m => m.Event)) Use(action.CodeId);
+        foreach (var script in data.Scripts ?? []) Use(script.Code);
+        foreach (var room in data.Rooms ?? [])
+        {
+            Use(room.CreationCodeId);
+            foreach (var instance in room.GameObjects) { Use(instance.CreationCode); Use(instance.PreCreateCode); }
+        }
+        foreach (var init in (data.GlobalInitScripts ?? []).Concat(data.GameEndScripts ?? [])) Use(init.Code);
+        foreach (var code in data.Code) Use(code.ParentEntry);
+        var names = data.Code.Select(c => c.Name.Content).ToHashSet(StringComparer.Ordinal);
+        List<string> warnings = [];
+        foreach (var group in duplicates)
+        {
+            if (group.Count(used.Contains) != 1) continue;
+            foreach (var code in group.Where(c => !used.Contains(c)))
+            {
+                int number = 1;
+                while (!names.Add($"{group.Key}__unused{number}")) number++;
+                code.Name = data.Strings.MakeString($"{group.Key}__unused{number}");
+                warnings.Add($"Code '{group.Key}' exists twice; the copy that nothing uses is treated as '{code.Name.Content}'.");
+            }
+        }
+        return warnings;
+
+        void Use(UndertaleCode? code) { if (code is not null) used.Add(code); }
     }
 
     // UTML replaces GEN8.Version with its format-detected version during loading. Preserve the

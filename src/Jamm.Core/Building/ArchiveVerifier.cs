@@ -57,7 +57,7 @@ public static class ArchiveVerifier
             {
                 if (!expectedReferences.TryGetValue(code.Name.Content, out var references))
                     throw new InvalidDataException($"Unexpected code '{code.Name.Content}' after archive reload. No output was published.");
-                SemanticReferences.Verify(code.Name.Content, references, SemanticReferences.Resolve(text.Text, code.Name.Content, names));
+                SemanticReferences.Verify(code.Name.Content, references, text.Text, names);
             }
             compiler.QueueCodeReplace(code, AssetSymbols.Link(text.Text, code.Name.Content, names)); count++;
         }
@@ -80,7 +80,7 @@ public static class ArchiveVerifier
                 throw new InvalidDataException($"Missing semantic expectations for code '{code.Name.Content}'. No output was published.");
             var text = entries[code.Name.Content];
             if (text.Format != "gml") throw new InvalidDataException($"Cannot verify references in code '{code.Name.Content}': decompilation failed.");
-            SemanticReferences.Verify(code.Name.Content, references, SemanticReferences.Resolve(text.Text, code.Name.Content, names));
+            SemanticReferences.Verify(code.Name.Content, references, text.Text, names);
         }
         return entries.ToDictionary(p => p.Key, p => p.Value.Text, StringComparer.Ordinal);
     }

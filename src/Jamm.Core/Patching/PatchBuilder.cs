@@ -189,6 +189,16 @@ public static class PatchBuilder
                 }).ToList();
             changes.Add(kind.ToString()[..1].ToLowerInvariant() + kind.ToString()[1..], new(added, changed, removed));
         }
+        if (changes.TryGetValue("code", out var changedCode))
+        {
+            var editable = changedCode.Added.Concat(changedCode.Changed).Select(a => a.Name).ToHashSet(StringComparer.Ordinal);
+            var texts = rightSource.Where(p => p.Value.Format == "gml")
+                .ToDictionary(p => p.Key, p => Normalize(p.Value, p.Key, rightNames).Text, StringComparer.Ordinal);
+            warnings.AddRange(new AssetTypeInference(texts, leftNames, rightNames, editable, modFile.FileName).Warnings);
+        }
+        // Only finished builds contain these guards; ModKit packages do not.
+        if (mod.Scripts.Any(s => s.Name.Content == "jamm_guard_stat" || s.Name.Content.StartsWith("jamm_iv_", StringComparison.Ordinal)))
+            warnings.Add($"[CGF-ASSETID-002] {modFile.FileName} is a finished JAMM build, not an original mod. Numbers in it may already point to the wrong assets, which JAMM cannot detect. Use the mod file from before it was built with JAMM.");
         string version = typeof(PatchBuilder).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
         return new(PatchJson.FormatVersion, $"cgfmm {version}", DateTimeOffset.UtcNow, modFile, baseFile,
             warnings.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray(), changes,

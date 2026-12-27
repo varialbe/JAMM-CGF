@@ -1,5 +1,6 @@
 using System.Text;
 using Jamm.Core.Merging;
+using Jamm.Core.Patching;
 using UndertaleModLib;
 using UndertaleModLib.Models;
 
@@ -103,7 +104,9 @@ internal static class CatalogRuntime
         {
             int index = assets.FindIndex(a => a.Family == "code" && a.Name == name);
             string text = index >= 0 ? assets[index].Gml ?? "" : before.Text;
-            string rewritten = RewriteSave(text);
+            string rewritten;
+            try { rewritten = RewriteSave(text); }
+            catch (InvalidDataException error) { throw new InvalidDataException($"In script '{name}': {error.Message}", error); }
             if (rewritten == text) continue;
             if (index >= 0) assets[index] = assets[index] with { Gml = rewritten };
             else
@@ -121,31 +124,61 @@ internal static class CatalogRuntime
         return plan with { Assets = assets };
     }
 
+    /// <summary>
+    /// Stores per-fish values by object name instead of by slot. Any prefix is accepted, so mods can add their own values.
+    /// Fixed keys do not depend on a slot and stay as they are.
+    /// </summary>
     internal static string RewriteSave(string text)
     {
         var t = GmlReferences.Tokens(text);
         List<(int Start, int Length, string Value)> edits = [];
         for (int i = 0; i + 4 < t.Count; i++)
         {
-            if (t[i].Value is not ("ini_read_real" or "ini_write_real") || t[i + 1].Value != "(" || t[i + 2].Value != "Catalog") continue;
-            int depth = 1, end = i + 2;
-            for (; end < t.Count; end++) { if (t[end].Value == "(") depth++; if (t[end].Value == ")" && IfClosing(ref depth)) break; }
-            if (end == t.Count) throw new InvalidDataException("Cannot adapt Catalog save call. Regenerate the archive's GML patch.");
-            string call = text[t[i].Start..(t[end].Start + t[end].Length)];
-            // The audited engine uses these exact expressions; reject unknown formats rather than guessing.
-            string? prefix = new[] { "f", "li", "pop" }.FirstOrDefault(p => call.Contains("\"" + p + "\" + string(i) + string(j)", StringComparison.Ordinal));
-            if (prefix is null) throw new InvalidDataException("Catalog save format is unsupported. Use the legacy 2023 save scripts or add an explicit save adapter.");
-            string expression = "\"" + prefix + "\" + string(i) + string(j)";
-            string updated = t[i].Value == "ini_write_real"
-                ? call.Replace("\"Catalog\"", "\"JAMM_Catalog\"", StringComparison.Ordinal).Replace(expression, "\"" + prefix + ":\" + object_get_name(object[i, j])", StringComparison.Ordinal)
-                : call.Replace("ini_read_real(\"Catalog\", " + expression + ", ", "jamm_catalog_read(\"" + prefix + "\", i, j, ", StringComparison.Ordinal);
-            if (updated == call) throw new InvalidDataException("Catalog save call could not be adapted. Restore standard save scripts.");
-            edits.Add((t[i].Start, t[end].Start + t[end].Length - t[i].Start, updated));
-            i = end;
+            if (t[i].Kind != 'i' || t[i].Value is not ("ini_read_real" or "ini_write_real") || t[i + 1].Value != "("
+                || t[i + 2] is not { Kind: 's', Value: "Catalog" }) continue;
+            if (t[i + 4].Kind == 's' && t[i + 3].Value == "," && i + 5 < t.Count && t[i + 5].Value == ",") continue;
+            // "prefix" + string(row) + string(column),
+            bool perFish = i + 15 < t.Count && t[i + 3].Value == "," && t[i + 4].Kind == 's' && Index(i + 5) && Index(i + 10) && t[i + 15].Value == ",";
+            if (!perFish)
+            {
+                int stop = i + 1;
+                while (stop + 1 < t.Count && t[stop].Value != ";") stop++;
+                string call = text[t[i].Start..Math.Min(t[stop].Start, t[i].Start + 160)];
+                throw new InvalidDataException($"Catalog save format is unsupported in line {t[i].Line}: {call}. Use \"prefix\" + string(row) + string(column) as the key.");
+            }
+            string key = text.Substring(t[i + 4].Start, t[i + 4].Length), row = t[i + 8].Value, column = t[i + 13].Value;
+            // Only the call header is replaced; the value may contain further calls, which are scanned on their own.
+            string header = t[i].Value == "ini_write_real"
+                ? $"ini_write_real(\"JAMM_Catalog\", {key[..^1]}:{key[^1]} + object_get_name(object[{row}, {column}]),"
+                : $"jamm_catalog_read({key}, {row}, {column},";
+            edits.Add((t[i].Start, t[i + 15].Start + 1 - t[i].Start, header));
         }
         StringBuilder result = new(text);
         foreach (var edit in edits.OrderByDescending(e => e.Start)) result.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.Value);
         return result.ToString();
+
+        bool Index(int at) => t[at].Value == "+" && t[at + 1].Value == "string" && t[at + 2].Value == "(" && t[at + 3].Kind == 'i' && t[at + 4].Value == ")";
     }
-    private static bool IfClosing(ref int depth) { depth--; return depth == 0; }
+
+    /// <summary>Applies the build's save rewrite to a mod's own save scripts, so check reports what build would do.</summary>
+    internal static IEnumerable<(string Script, string? Error, string[] Added)> Diagnose(ModPatch patch)
+    {
+        var code = patch.Changes.GetValueOrDefault("code");
+        foreach (var asset in (code?.Changed ?? []).Concat(code?.Added ?? []))
+        {
+            if (!asset.Name.StartsWith("gml_Object_SaveManager_", StringComparison.Ordinal) || asset.ModCode is not { Format: "gml" } text) continue;
+            string? error = null;
+            try { RewriteSave(text.Text); }
+            catch (InvalidDataException ex) { error = ex.Message; }
+            string[] added = Prefixes(text.Text).Except(Prefixes(asset.BaseCode?.Text ?? ""), StringComparer.Ordinal).Except(["f", "li", "pop"], StringComparer.Ordinal).ToArray();
+            if (error is not null || added.Length > 0) yield return (asset.Name, error, added);
+        }
+
+        static string[] Prefixes(string text)
+        {
+            var t = GmlReferences.Tokens(text);
+            return Enumerable.Range(0, Math.Max(0, t.Count - 5)).Where(i => t[i].Value is "ini_read_real" or "ini_write_real"
+                && t[i + 2] is { Kind: 's', Value: "Catalog" } && t[i + 4].Kind == 's' && t[i + 5].Value == "+").Select(i => t[i + 4].Value).Distinct(StringComparer.Ordinal).ToArray();
+        }
+    }
 }

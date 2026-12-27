@@ -61,7 +61,7 @@ internal sealed record ProfileSelection(string VanillaPath, string VanillaHash, 
             var patch = mod.Role is { Role: "addon" } || !File.Exists(library.PatchPath(mod))
                 ? library.PatchAgainst(mod, vanillaPath, vanillaHash, progress, cancellationToken)
                 : library.Patch(mod, progress, cancellationToken);
-            vanilla.Add(new(patch, archive) { UnlockFix = UnlockFix(profile, mod) });
+            vanilla.Add(new(patch, archive) { UnlockFix = UnlockFix(profile, mod), IsBase = row.Role.Role == "base" });
         }
         return new(vanillaPath, vanillaHash, group, [.. vanilla], [.. addons], warnings);
     }

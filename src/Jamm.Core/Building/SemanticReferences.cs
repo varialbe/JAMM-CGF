@@ -298,7 +298,7 @@ public static class SemanticReferences
             if (CgfAssetTypes.Family(token.Value, entry) is not null || CgfAssetTypes.HasTypedArguments(token.Value)) container = token.Value;
             if (i > 0 && tokens[i - 1].Value == ".") continue; // member names are not global asset symbols
             if (AssetSymbols.Parse(token.Value, out string symbolFamily, out string symbolName))
-            { result.Add(new(container, symbolFamily, symbolName)); continue; }
+            { result.Add(new(AssetSymbols.IsLiteral(token.Value) ? LiteralContainer : container, symbolFamily, symbolName)); continue; }
             if (lookup.TryGetValue(token.Value, out var families))
             {
                 string? typed = CgfAssetTypes.Family(container, entry);
@@ -308,9 +308,25 @@ public static class SemanticReferences
         return result;
     }
 
+    private const string LiteralContainer = "asset number";
+
+    /// <summary>Verifies named references, then that every translated asset number is present with its final index.</summary>
+    internal static void Verify(string entry, IReadOnlyList<ResolvedCodeReference> expected, string text, IReadOnlyDictionary<string, string[]> tables)
+    {
+        Verify(entry, expected, Resolve(text, entry, tables));
+        var literals = expected.Where(r => r.Container == LiteralContainer).GroupBy(r => Array.IndexOf(tables[r.Family], r.Name)).ToArray();
+        if (literals.Length == 0) return;
+        var numbers = GmlReferences.Tokens(text).Where(t => t.Kind == 'n').GroupBy(t => t.Value, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        foreach (var group in literals)
+            if (group.Key < 0 || numbers.GetValueOrDefault(group.Key.ToString(CultureInfo.InvariantCulture)) < group.Count())
+                throw new InvalidDataException($"Asset number verification failed in code '{entry}': {group.First().Family}/{group.First().Name} should be number {group.Key}. No output was published.");
+    }
+
     /// <summary>Fails with the code entry, container and both identities when selected references change meaning.</summary>
     public static void Verify(string entry, IReadOnlyList<ResolvedCodeReference> expected, IReadOnlyList<ResolvedCodeReference> actual)
     {
+        expected = expected.Where(r => r.Container != LiteralContainer).ToArray();
         for (int i = 0; i < Math.Max(expected.Count, actual.Count); i++)
         {
             var e = i < expected.Count ? expected[i] : null;
