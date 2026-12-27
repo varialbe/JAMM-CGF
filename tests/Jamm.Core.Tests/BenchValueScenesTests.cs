@@ -57,6 +57,7 @@ public sealed class BenchValueScenesTests
         Assert.Contains("reload_lure_not_compounded", step);
         Assert.Contains("jamm_weather_owner", step);
         Assert.Contains("jmk_endless_ocean_fish", step);
+        Assert.Contains("instance_number(object_index) > 5", step);
         Assert.DoesNotContain("weather_fish_spawn_r1000", step);
         Assert.DoesNotContain("endless_ocean_fish_spawn_r1000", step);
         Assert.Contains(output.Rooms.ByName("NewWorld")!.GameObjects,

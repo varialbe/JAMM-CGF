@@ -404,10 +404,13 @@ internal static class HarborValuesScene
                 {
                     if (other.hv_fish_count >= 5) continue;
                     // Track only persistent vanilla population: weather schools and ocean chunks despawn/recycle fish,
-                    // and Weather Pack parks replaceable daytime surface fish (TRUE_START_Y in [1294, 1950]) during weather.
+                    // Weather Pack parks replaceable daytime surface fish (TRUE_START_Y in [1294, 1950]) during weather,
+                    // and FishThinner_Other_10 deactivates distant fish when instance_number(object_index) > 5 (except
+                    // Bulbfish / Boom_Puff) once fps < 60 pushes cull_trigger past 120.
                     if (variable_instance_exists(id, "jamm_weather_owner")) continue;
                     if (variable_instance_exists(id, "jmk_endless_ocean_fish")) continue;
                     {{vanillaWeatherFilter}}
+                    if (instance_number(object_index) > 5) continue;
                     if (variable_instance_exists(id, "hollow") && hollow) continue;
                     if (!variable_instance_exists(id, "base_lunge_mod")) continue;
                     if (!variable_instance_exists(id, "display_size") || display_size < 1 || display_size > 4) continue;
