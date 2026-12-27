@@ -119,6 +119,22 @@ public sealed class AssetTypeInferenceTests
     }
 
     [Fact]
+    public void JammObjectsComeAfterOtherModsInEveryLoadOrder()
+    {
+        using var temp = new TemporaryDirectory();
+        string basePath = temp.PathFor("base.win"), jammPath = temp.PathFor("jamm.win"), modPath = temp.PathFor("mod.win"), output = temp.PathFor("merged.win");
+        Write(basePath, _ => { });
+        Write(jammPath, d => d.GameObjects.Add(new() { Name = d.Strings.MakeString("obj_jamm_example") }));
+        Write(modPath, d => d.GameObjects.Add(new() { Name = d.Strings.MakeString("Charm") }));
+        using var original = GameFileLoader.Load(basePath);
+        using var jamm = GameFileLoader.Load(jammPath);
+        using var mod = GameFileLoader.Load(modPath);
+        ArchiveBuilder.Build(basePath, [new(PatchBuilder.Create(original, jamm, "JAMM"), jammPath), new(PatchBuilder.Create(original, mod, "Mod"), modPath)], output);
+        using var merged = GameFileLoader.Load(output);
+        Assert.Equal(["fish", "Charm", "obj_jamm_example"], merged.Data.GameObjects.Select(o => o.Name.Content));
+    }
+
+    [Fact]
     public void UnusedDuplicateCodeGetsItsOwnNameButTwoUsedEntriesDoNot()
     {
         using var temp = new TemporaryDirectory();

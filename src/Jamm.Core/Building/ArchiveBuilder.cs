@@ -27,6 +27,10 @@ public sealed record BuildResult(BuildPlan Plan, GameInspection Base, Verificati
 /// <summary>Builds a new archive from an exact base and verified local mod payloads.</summary>
 public static class ArchiveBuilder
 {
+    // Order of added assets: base mod, other mods, JAMM's own mods. JAMM refers to its assets by name only, so a single
+    // third-party mod keeps the asset numbers it was made with, wherever it is in the load order.
+    private static int AssetRank(BuildInput input) => input.IsBase ? 0 : ModSanitizer.IsJammMod(input.Patch) ? 2 : 1;
+
     /// <summary>Compiles a merged working copy; publishes only after the temporary output passes verification.</summary>
     public static BuildResult Build(string basePath, IReadOnlyList<BuildInput> inputs, string output,
         IReadOnlyDictionary<string, string>? resolutions = null, bool dryRun = false, Action<string>? progress = null,
@@ -145,7 +149,7 @@ public static class ArchiveBuilder
             using (new AnalysisPhase(options, "build/compile"))
             {
                 List<string> extraDecisions = [];
-                generatedCode = Apply(data, workingAncestor.Data, sources.Select(s => s.Data).ToArray(), patches, plan, semantics.Base, progress, extraDecisions, intermediate, bigMoney, valueGuard, vanillaArchive?.Data ?? original.Data, vanillaCode, perfIdentityBuild, inputs.Select(i => i.IsBase).ToArray());
+                generatedCode = Apply(data, workingAncestor.Data, sources.Select(s => s.Data).ToArray(), patches, plan, semantics.Base, progress, extraDecisions, intermediate, bigMoney, valueGuard, vanillaArchive?.Data ?? original.Data, vanillaCode, perfIdentityBuild, inputs.Select(AssetRank).ToArray());
                 if (extraDecisions.Count > 0)
                     plan = plan with { Decisions = [.. plan.Decisions, .. extraDecisions] };
             }
@@ -291,7 +295,7 @@ public static class ArchiveBuilder
         IReadOnlyList<UndertaleData> sources, IReadOnlyList<ModPatch> patches, BuildPlan plan,
         IReadOnlyDictionary<string, CodeText> baseCode, Action<string>? progress, List<string> extraDecisions, bool intermediate,
         bool bigMoney, ValueGuardOptions valueGuard, UndertaleData vanilla, IReadOnlyDictionary<string, CodeText> vanillaCode,
-        bool perfIdentityBuild, IReadOnlyList<bool> isBase)
+        bool perfIdentityBuild, IReadOnlyList<int> assetRank)
     {
         if (perfIdentityBuild) return new Dictionary<string, string>(StringComparer.Ordinal);
         var tables = ResourceCatalog.Tables(data);
@@ -311,7 +315,7 @@ public static class ArchiveBuilder
             }
         }
         foreach (var asset in plan.Assets.Where(a => a.Patch is not null && tables.ContainsKey(a.Family))
-            .OrderBy(a => isBase[Introduction(a).Mod] ? 0 : 1)
+            .OrderBy(a => assetRank[Introduction(a).Mod])
             .ThenBy(a => Introduction(a).Mod).ThenBy(a => Introduction(a).Index))
         {
             var table = tables[asset.Family];
@@ -327,7 +331,7 @@ public static class ArchiveBuilder
         }
         (int Mod, int Index) Introduction(PlannedAsset asset)
         {
-            foreach (int i in Enumerable.Range(0, patches.Count).OrderBy(i => isBase[i] ? 0 : 1))
+            foreach (int i in Enumerable.Range(0, patches.Count).OrderBy(i => assetRank[i]))
                 if (patches[i].Changes.GetValueOrDefault(asset.Family)?.Added.FirstOrDefault(a => a.Name == asset.Name) is { } added)
                     return (i, added.OriginalIndex ?? int.MaxValue);
             return (asset.Source, asset.Patch!.OriginalIndex ?? int.MaxValue);
