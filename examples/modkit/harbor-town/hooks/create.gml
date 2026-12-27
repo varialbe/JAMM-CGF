@@ -33,3 +33,4 @@ harbor_fish_count = 0;
 harbor_fish_refresh = 0;
 harbor_donated = 0;
 harbor_title = "";
+harbor_last_research_level = 0;

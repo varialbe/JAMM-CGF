@@ -1,4 +1,4 @@
-# Harbor Town (v0.2.0)
+# Harbor Town (v0.2.1)
 
 Harbor Town is an optional endgame money sink. The package adds a lighthouse, a small aquarium, a golden cat
 statue, a research station, and a sign near the dock. Donations unlock titles and recipe-built dock flags and

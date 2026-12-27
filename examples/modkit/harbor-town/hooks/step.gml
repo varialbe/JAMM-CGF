@@ -1,9 +1,16 @@
 if (!harbor_ready || !instance_exists(Girl)) exit;
 
-// Apply the capped research modifiers from stable per-instance baselines.
-var sell_bonus = jmk_harbor_town_script_research(harbor_level[3], 0);
-var bite_bonus = jmk_harbor_town_script_research(harbor_level[3], 1);
+// Sync Lure luck in O(1) and trigger a Rod recompute only when the Research level changes.
 var luck_bonus = jmk_harbor_town_script_research(harbor_level[3], 2);
+if (!variable_instance_exists(id, "harbor_last_research_level")) harbor_last_research_level = 0;
+if (harbor_level[3] != harbor_last_research_level)
+{
+    harbor_last_research_level = harbor_level[3];
+    if (instance_exists(Rod))
+    {
+        with (Rod) event_perform(ev_other, ev_user0);
+    }
+}
 
 // The first patron tier gives the equipped vanilla or ModKit hat a persistent gold recolour.
 if (harbor_donated >= 1000000 && variable_instance_exists(Girl, "gear") && instance_exists(Girl.gear))
@@ -18,23 +25,24 @@ if (harbor_donated >= 1000000 && variable_instance_exists(Girl, "gear") && insta
         image_blend = merge_color(harbor_hat_native_blend, patron_tint, 0.42);
     }
 }
-with (Fish)
-{
-    if (variable_instance_exists(id, "base_lunge_mod"))
-    {
-        if (!variable_instance_exists(id, "harbor_base_lunge")) harbor_base_lunge = base_lunge_mod;
-        base_lunge_mod = harbor_base_lunge * (1 + bite_bonus);
-    }
-    if (hasGivenExperience && (!variable_instance_exists(id, "harbor_sale_scaled") || !harbor_sale_scaled))
-    {
-        harbor_sale_scaled = true;
-        value = min(110000000, round(min(100000000, value) * (1 + sell_bonus)));
-    }
-}
 if (instance_exists(Lure))
 {
-    if (!variable_instance_exists(Lure, "harbor_base_lunge_scale")) Lure.harbor_base_lunge_scale = Lure.lunge_scale;
-    Lure.lunge_scale = Lure.harbor_base_lunge_scale * (1 + luck_bonus);
+    with (Lure)
+    {
+        var harbor_has_luck = variable_instance_exists(id, "harbor_applied_lunge_scale")
+            && variable_instance_exists(id, "harbor_base_lunge_scale");
+        var harbor_luck_active = harbor_has_luck && harbor_applied_lunge_scale != harbor_base_lunge_scale;
+        if (luck_bonus > 0 || harbor_luck_active)
+        {
+            var harbor_raw_lunge = (harbor_has_luck && lunge_scale == harbor_applied_lunge_scale)
+                ? harbor_base_lunge_scale
+                : lunge_scale;
+            var harbor_next_lunge = luck_bonus > 0 ? harbor_raw_lunge * (1 + luck_bonus) : harbor_raw_lunge;
+            harbor_base_lunge_scale = harbor_raw_lunge;
+            harbor_applied_lunge_scale = harbor_next_lunge;
+            if (lunge_scale != harbor_next_lunge) lunge_scale = harbor_next_lunge;
+        }
+    }
 }
 
 // The Lighthouse improves the lure's native light only at night or in deep water.

@@ -1,7 +1,7 @@
 {
   "id": "harbor-town",
   "name": "Harbor Town",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "JAMM",
   "description": "Build up the dock with a lighthouse, an aquarium, a golden statue, and research station; donate to unlock titles and decorations.",
   "scripts": [

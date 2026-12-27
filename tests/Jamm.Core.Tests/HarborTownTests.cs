@@ -1,4 +1,7 @@
+using System.Text.RegularExpressions;
+using Jamm.Core.Building;
 using Jamm.Core.ModKit;
+using Jamm.Core.Patching;
 using Jamm.ModMaker;
 using UndertaleModLib;
 using UndertaleModLib.Compiler;
@@ -18,7 +21,8 @@ public sealed class HarborTownTests
         var package = ModKitPackage.Load(Package);
 
         Assert.Equal("harbor-town", package.Id);
-        Assert.Equal("0.2.0", package.Version);
+        Assert.Equal("0.2.1", package.Version);
+        Assert.Contains("v0.2.1", File.ReadAllText(Path.Combine(Package, "README.md")));
         Assert.Collection(package.Sprites, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { }, _ => { });
         Assert.NotNull(Assert.Single(package.Objects).DrawGui);
         Assert.Contains(package.Areas, area => area.Anchor.Target?.Object == "Cliff");
@@ -412,7 +416,7 @@ public sealed class HarborTownTests
         foreach (string objName in new[]
         {
             "jmk_harbor_town_object_harbor", "Girl", "GameModeMenu", "SaveManager", "Camera",
-            "Colors", "Fish", "Lure", "Lightbulb", "CatSwim", "Handler"
+            "Colors", "Fish", "Lure", "Rod", "Lightbulb", "CatSwim", "Handler", "Analytics", "Wallet"
         })
         {
             data.GameObjects.Add(new UndertaleGameObject { Name = data.Strings.MakeString(objName) });
@@ -447,6 +451,255 @@ public sealed class HarborTownTests
         if (placeHarborInNewWorld)
             ModObjects.PlaceInstance(data, "NewWorld", data.GameObjects.ByName("jmk_harbor_town_object_harbor")!, first: false);
         return data;
+    }
+
+    [Fact]
+    public void PerFrameStepHookHasNoFishLoopOrStaleBaselineFields()
+    {
+        string step = File.ReadAllText(Path.Combine(Package, "hooks/step.gml"));
+        Assert.DoesNotMatch(@"\bwith\s*\(\s*Fish\s*\)", step);
+        Assert.DoesNotMatch(@"\bharbor_base_lunge\b", step);
+        Assert.DoesNotContain("harbor_sale_scaled", step);
+        Assert.Contains("harbor_last_research_level", step);
+        Assert.Contains("harbor_applied_lunge_scale", step);
+    }
+
+    [Fact]
+    public void ResearchHooksCompileAndRunAfterValueGuardCapWithoutCompoundingOrFreezing()
+    {
+        using var data = CreateSyntheticHarborData(placeHarborInNewWorld: true);
+        var rod = data.GameObjects.ByName("Rod")!;
+        var analytics = data.GameObjects.ByName("Analytics")!;
+        var saveManager = data.GameObjects.ByName("SaveManager")!;
+        var wallet = data.GameObjects.ByName("Wallet")!;
+        var harbor = data.GameObjects.ByName("jmk_harbor_town_object_harbor")!;
+        var appraiseCode = UndertaleCode.CreateEmptyEntry(data, "gml_Script_fish_appraise");
+        data.Scripts.Add(new UndertaleScript { Name = data.Strings.MakeString("fish_appraise"), Code = appraiseCode });
+        var weatherPopCode = UndertaleCode.CreateEmptyEntry(data, "gml_Script_jamm_weather_population");
+        data.Scripts.Add(new UndertaleScript { Name = data.Strings.MakeString("jamm_weather_population"), Code = weatherPopCode });
+        var oceanLoadCode = UndertaleCode.CreateEmptyEntry(data, "gml_Script_jmk_endless_ocean_load");
+        data.Scripts.Add(new UndertaleScript { Name = data.Strings.MakeString("jmk_endless_ocean_load"), Code = oceanLoadCode });
+
+        var baseline = new Dictionary<string, CodeText>(StringComparer.Ordinal)
+        {
+            ["gml_Object_SaveManager_Other_13"] = Ct("var lf = -56;\nvar sf = -56;\nif (sf > 0 || lf > 0)\n{\n    var ok = 1;\n}\nini_close();"),
+            ["gml_Object_SaveManager_Other_14"] = Ct("if (1)\n{\n    ini_close();\n    ini_open(\"meta.ini\");\n}"),
+            ["gml_Object_SaveManager_Other_15"] = Ct("if (1)\n{\n    ini_close();\n    ini_open(\"meta.ini\");\n}"),
+            ["gml_Object_Wallet_Draw_0"] = Ct("dollars_string = number_to_dollar_string(min(floor(dollars), 999999999));"),
+            ["gml_Object_Rod_Other_15"] = Ct("var x1 = 0;"),
+            ["gml_Object_Rod_Other_16"] = Ct("var x2 = 0;"),
+            ["gml_Object_Rod_Other_10"] = Ct("with (Fish)\n{\n    base_lunge_mod = 1;\n    base_lunge_mod *= Girl.gear_attract_scalar;\n}"),
+            ["gml_Script_fish_appraise"] = Ct("value = BASE_VALUE * Girl.gear_target_value_scalar;"),
+            ["gml_Object_Analytics_Other_11"] = Ct("if (ABGroup[1])\n{\n    Lure.lunge_scale = 0.8;\n}"),
+            ["gml_Script_jamm_weather_population"] = Ct("var fish = instance_create(0, 0, Fish);\nfish.base_lunge_mod = 1;\nfish.jamm_weather_owner = 0;"),
+            ["gml_Script_jmk_endless_ocean_load"] = Ct("var swimmer = instance_create(0, 0, Fish);\nswimmer.base_lunge_mod = 1;\nswimmer.jmk_endless_ocean_fish = true;")
+        };
+
+        var recompile = new Dictionary<string, string>(StringComparer.Ordinal);
+        var generated = new Dictionary<string, string>(StringComparer.Ordinal);
+        var decisions = new List<string>();
+        HarborRuntime.Apply(data, baseline, recompile, generated, decisions);
+
+        // Simulate ValueGuard owning the 100M cap on fish_appraise right before HarborRuntime.ApplyResearch.
+        using var vanilla = CreateSyntheticHarborData(placeHarborInNewWorld: false);
+        var vanillaBaseline = baseline.ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+        var plan = new BuildPlan([], []);
+        ValueGuard.Apply(data, vanilla, vanillaBaseline, baseline, recompile, generated, plan, [],
+            new ValueGuardOptions(FishValueCap: 100_000_000, FairPlay: false), decisions);
+        HarborRuntime.ApplyResearch(data, baseline, recompile, generated);
+
+        // Verify ordering and absence of a silent second 100M cap in HarborRuntime.
+        string load13 = recompile["gml_Object_SaveManager_Other_13"];
+        Assert.True(load13.IndexOf("jmk_harbor_town_script_save(false);", StringComparison.Ordinal)
+            < load13.IndexOf("if (sf > 0 || lf > 0)", StringComparison.Ordinal));
+        string appraise = recompile["gml_Script_fish_appraise"];
+        int capIdx = appraise.IndexOf("value = min(value, 100000000);", StringComparison.Ordinal);
+        int bonusIdx = appraise.IndexOf("jmk_harbor_sell", StringComparison.Ordinal);
+        Assert.True(capIdx >= 0 && bonusIdx > capIdx, "Harbor sell bonus must execute after ValueGuard's 100M cap.");
+        Assert.DoesNotContain("min(100000000", appraise);
+        Assert.Contains("if (jmk_harbor_sell > 0)", appraise);
+        Assert.Contains("if (jmk_harbor_bite > 0)", recompile["gml_Object_Rod_Other_10"]);
+        Assert.Contains("if (jmk_harbor_bite > 0)", recompile["gml_Script_jamm_weather_population"]);
+        Assert.Contains("if (jmk_harbor_bite > 0)", recompile["gml_Script_jmk_endless_ocean_load"]);
+        Assert.Contains("harbor_applied_lunge_scale", recompile["gml_Object_Analytics_Other_11"]);
+
+        // Compile every touched event/script with UndertaleModLib bytecode 16.
+        var compiler = new CompileGroup(data);
+        compiler.QueueCodeReplace(saveManager.EventHandlerFor(EventType.Other, 13u, data), recompile["gml_Object_SaveManager_Other_13"]);
+        compiler.QueueCodeReplace(saveManager.EventHandlerFor(EventType.Other, 14u, data), recompile["gml_Object_SaveManager_Other_14"]);
+        compiler.QueueCodeReplace(saveManager.EventHandlerFor(EventType.Other, 15u, data), recompile["gml_Object_SaveManager_Other_15"]);
+        compiler.QueueCodeReplace(wallet.EventHandlerFor(EventType.Draw, 0u, data), recompile["gml_Object_Wallet_Draw_0"]);
+        compiler.QueueCodeReplace(rod.EventHandlerFor(EventType.Other, 10u, data), recompile["gml_Object_Rod_Other_10"]);
+        compiler.QueueCodeReplace(rod.EventHandlerFor(EventType.Other, 15u, data), recompile["gml_Object_Rod_Other_15"]);
+        compiler.QueueCodeReplace(rod.EventHandlerFor(EventType.Other, 16u, data), recompile["gml_Object_Rod_Other_16"]);
+        compiler.QueueCodeReplace(analytics.EventHandlerFor(EventType.Other, 11u, data), recompile["gml_Object_Analytics_Other_11"]);
+        compiler.QueueCodeReplace(appraiseCode, recompile["gml_Script_fish_appraise"]);
+        compiler.QueueCodeReplace(weatherPopCode, recompile["gml_Script_jamm_weather_population"]);
+        compiler.QueueCodeReplace(oceanLoadCode, recompile["gml_Script_jmk_endless_ocean_load"]);
+        compiler.QueueCodeReplace(harbor.EventHandlerFor(EventType.Create, 0u, data), File.ReadAllText(Path.Combine(Package, "hooks/create.gml")));
+        compiler.QueueCodeReplace(harbor.EventHandlerFor(EventType.Step, (uint)EventSubtypeStep.Step, data), File.ReadAllText(Path.Combine(Package, "hooks/step.gml")));
+        foreach (string key in new[] { "fit_text", "format", "cost", "bonus", "research", "title", "buy", "donate", "fish", "save", "command" })
+            compiler.QueueCodeReplace(data.Scripts.ByName($"jmk_harbor_town_script_{key}")!.Code,
+                File.ReadAllText(Path.Combine(Package, $"scripts/{key}.gml")));
+        ModObjects.Compile(compiler);
+
+        // Verify disabling ValueGuard leaves fish_appraise completely free of any 100M cap.
+        var uncappedRecompile = new Dictionary<string, string>(StringComparer.Ordinal);
+        var uncappedGenerated = new Dictionary<string, string>(StringComparer.Ordinal);
+        HarborRuntime.ApplyResearch(data, baseline, uncappedRecompile, uncappedGenerated);
+        Assert.DoesNotContain("100000000", uncappedRecompile["gml_Script_fish_appraise"]);
+
+        static CodeText Ct(string text) => new(text, "gml", 0, 0, null, []);
+    }
+
+    [Fact]
+    public void ResearchBehaviorHandlesHatRecomputeRespawnSecondCatchLevelZeroNoOpAndAnalyticsLureLuck()
+    {
+        // Execute the exact formulas used by Rod_Other_10, fish_appraise, Analytics_Other_11, and step.gml.
+        var model = new ResearchModel();
+
+        // 1. Level 0 is a strict no-op (even for hat changes, respawns, Analytics 0.8, and uncapped fish value).
+        model.HarborReady = true;
+        model.ResearchLevel = 0;
+        model.HatAttract = 1.0;
+        model.RunRodRecompute();
+        Assert.Equal(1.0, model.FishBaseLungeMod, 10);
+        model.HatAttract = 1.58;
+        model.RunRodRecompute();
+        Assert.Equal(1.58, model.FishBaseLungeMod, 10);
+        model.HatAttract = 0.5;
+        model.RunRodRecompute();
+        Assert.Equal(0.5, model.FishBaseLungeMod, 10);
+
+        Assert.Equal(1.0, model.LureLungeScale, 10);
+        model.SyncLureLuck();
+        Assert.Equal(1.0, model.LureLungeScale, 10);
+        Assert.Null(model.LureAppliedLungeScale);
+        model.RunAnalytics(abGroup1: true);
+        Assert.Equal(0.8, model.LureLungeScale, 10);
+
+        model.BaseValue = 150_000_000;
+        model.GearValueScalar = 1.0;
+        Assert.Equal(150_000_000, model.RunFishAppraise(valueGuardCap: 0));
+        Assert.Equal(100_000_000, model.RunFishAppraise(valueGuardCap: 100_000_000));
+
+        // 2. Research upgrade takes effect immediately for existing fish and updates cleanly on later hat changes.
+        model.LureLungeScale = 1.0;
+        model.LureBaseLungeScale = null;
+        model.LureAppliedLungeScale = null;
+        model.HatAttract = 1.0;
+        model.RunRodRecompute();
+        model.UpgradeResearch(1000); // caps: sell +10%, bite +8%, luck +5%
+        Assert.Equal(1.08, model.FishBaseLungeMod, 10);
+        model.HatAttract = 1.58;
+        model.RunRodRecompute();
+        Assert.Equal(1.58 * 1.08, model.FishBaseLungeMod, 10);
+        model.HatAttract = 0.5;
+        model.RunRodRecompute();
+        Assert.Equal(0.5 * 1.08, model.FishBaseLungeMod, 10);
+
+        // 3. Second catch after respawn still receives the sale bonus (no one-shot flag).
+        model.BaseValue = 50_000_000;
+        model.GearValueScalar = 1.0;
+        Assert.Equal(55_000_000, model.RunFishAppraise(valueGuardCap: 100_000_000));
+        model.BaseValue = 100_000_000;
+        model.GearValueScalar = 2.0; // capped to 100M by ValueGuard, then +10% => 110M
+        Assert.Equal(110_000_000, model.RunFishAppraise(valueGuardCap: 100_000_000));
+        model.RespawnFish();
+        Assert.Equal(110_000_000, model.RunFishAppraise(valueGuardCap: 100_000_000));
+        model.BaseValue = 10_000_000;
+        model.GearValueScalar = 1.0;
+        Assert.Equal(11_000_000, model.RunFishAppraise(valueGuardCap: 100_000_000));
+
+        // 4. Lure luck picks up Analytics_Other_11 setting 0.8 and does not compound on repeated calls.
+        model.SyncLureLuck();
+        Assert.Equal(1.05, model.LureLungeScale, 10);
+        model.RunAnalytics(abGroup1: true);
+        Assert.Equal(0.8 * 1.05, model.LureLungeScale, 10);
+        model.RunAnalytics(abGroup1: false);
+        Assert.Equal(0.8 * 1.05, model.LureLungeScale, 10);
+        model.SyncLureLuck();
+        Assert.Equal(0.8 * 1.05, model.LureLungeScale, 10);
+        model.UpgradeResearch(0);
+        model.SyncLureLuck();
+        Assert.Equal(0.8, model.LureLungeScale, 10);
+        Assert.Equal(0.5, model.FishBaseLungeMod, 10);
+    }
+
+    private sealed class ResearchModel
+    {
+        public bool HarborReady;
+        public int ResearchLevel;
+        public int LastResearchLevel;
+        public double HatAttract = 1.0;
+        public double FishBaseLungeMod = 1.0;
+        public bool HasGivenExperience;
+        public double BaseValue = 100_000_000;
+        public double GearValueScalar = 1.0;
+        public double Value;
+        public double LureLungeScale = 1.0;
+        public double? LureBaseLungeScale;
+        public double? LureAppliedLungeScale;
+
+        public void UpgradeResearch(int level)
+        {
+            ResearchLevel = level;
+            if (ResearchLevel != LastResearchLevel)
+            {
+                LastResearchLevel = ResearchLevel;
+                RunRodRecompute();
+            }
+        }
+
+        public void RunRodRecompute()
+        {
+            FishBaseLungeMod = 1.0 * HatAttract;
+            if (!HarborReady) return;
+            double bite = Research(ResearchLevel, 1);
+            if (bite > 0) FishBaseLungeMod *= 1 + bite;
+        }
+
+        public double RunFishAppraise(double valueGuardCap)
+        {
+            HasGivenExperience = true;
+            Value = BaseValue * GearValueScalar;
+            if (valueGuardCap > 0) Value = Math.Min(Value, valueGuardCap);
+            if (HarborReady)
+            {
+                double sell = Research(ResearchLevel, 0);
+                if (sell > 0) Value = Math.Min(110_000_000, Math.Round(Value * (1 + sell)));
+            }
+            return Value;
+        }
+
+        public void RespawnFish()
+        {
+            HasGivenExperience = false;
+        }
+
+        public void RunAnalytics(bool abGroup1)
+        {
+            if (abGroup1) LureLungeScale = 0.8;
+            SyncLureLuck();
+        }
+
+        public void SyncLureLuck()
+        {
+            if (!HarborReady) return;
+            double luck = Research(ResearchLevel, 2);
+            bool hasLuck = LureAppliedLungeScale is not null && LureBaseLungeScale is not null;
+            bool luckActive = hasLuck && LureAppliedLungeScale != LureBaseLungeScale;
+            if (luck > 0 || luckActive)
+            {
+                double raw = (hasLuck && LureLungeScale == LureAppliedLungeScale)
+                    ? LureBaseLungeScale!.Value
+                    : LureLungeScale;
+                double next = luck > 0 ? raw * (1 + luck) : raw;
+                LureBaseLungeScale = raw;
+                LureAppliedLungeScale = next;
+                if (LureLungeScale != next) LureLungeScale = next;
+            }
+        }
     }
 
     private static long Cost(double baseCost, int level)

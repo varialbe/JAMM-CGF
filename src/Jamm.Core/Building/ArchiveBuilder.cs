@@ -458,6 +458,7 @@ public static class ArchiveBuilder
             if (bigMoney) MoneyRuntime.Apply(baseCode, recompile, generatedCode, extraDecisions);
             ValueGuard.Apply(data, vanilla, vanillaCode, baseCode, recompile, generatedCode, plan, patches, valueGuard, extraDecisions,
                 baseMod: vanilla != ancestor ? patches[0].Mod.Name : null);
+            HarborRuntime.ApplyResearch(data, baseCode, recompile, generatedCode);
             ConsoleUpgradeGuard.Apply(data, baseCode, recompile, generatedCode, extraDecisions);
             MoneyRuntime.ConfigureConsole(bigMoney, recompile, generatedCode);
             // Last, so the guard also covers code that the runtimes above generated or merged.

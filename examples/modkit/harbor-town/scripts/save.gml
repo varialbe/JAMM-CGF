@@ -11,6 +11,7 @@ if (!variable_instance_exists(id, "harbor_key") || !is_array(harbor_key)
     harbor_level = array_create(4, 0);
     harbor_donated = 0;
     harbor_ready = false;
+    harbor_last_research_level = 0;
 }
 if (argument0 && !harbor_ready) exit;
 for (var i = 0; i < 4; i += 1)
@@ -30,4 +31,5 @@ if (!argument0)
     harbor_menu = false;
     harbor_fish_refresh = 0;
     harbor_fish_count = 0;
+    harbor_last_research_level = 0;
 }

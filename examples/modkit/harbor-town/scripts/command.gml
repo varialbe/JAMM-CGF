@@ -41,6 +41,11 @@ with (harbor)
         if (harbor_key[i] != target) continue;
         harbor_level[i] = amount;
         harbor_fish_refresh = 0;
+        if (i == 3 && instance_exists(Rod))
+        {
+            harbor_last_research_level = harbor_level[3];
+            with (Rod) event_perform(ev_other, ev_user0);
+        }
         with (SaveManager) event_user(1);
         return harbor_name[i] + " level " + string_format(amount, 0, 0) + ". Native saves keep this change.";
     }
