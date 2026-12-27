@@ -552,6 +552,68 @@ public sealed class HarborTownTests
         static CodeText Ct(string text) => new(text, "gml", 0, 0, null, []);
     }
 
+    [Theory]
+    [InlineData("swimmer.jmk_endless_ocean_fish = 1;")]
+    [InlineData("swimmer.jmk_endless_ocean_fish = true;")]
+    [InlineData("swimmer.jmk_endless_ocean_fish=1;")]
+    public void EndlessOceanSpawnHookMatchesDecompiledFormOnceAndReportsMissingAnchor(string marker)
+    {
+        using var data = CreateSyntheticHarborData(placeHarborInNewWorld: true);
+        var oceanLoadCode = UndertaleCode.CreateEmptyEntry(data, "gml_Script_jmk_endless_ocean_load");
+        data.Scripts.Add(new UndertaleScript { Name = data.Strings.MakeString("jmk_endless_ocean_load"), Code = oceanLoadCode });
+
+        // Exact decompiled structure from personal9.win (swimmer.jmk_endless_ocean_fish = 1; after multipliers).
+        string oceanSource = $$"""
+            var swimmer = instance_create(0, 0, Fish);
+            swimmer.base_lunge_mod = 1;
+            swimmer.base_lunge_mod *= 1.2;
+            {{marker}}
+            ds_list_add(owned, swimmer);
+            """;
+        var baseline = new Dictionary<string, CodeText>(StringComparer.Ordinal)
+        {
+            ["gml_Object_Rod_Other_10"] = Ct("var r = 0;"),
+            ["gml_Script_fish_appraise"] = Ct("value = BASE_VALUE;"),
+            ["gml_Object_Analytics_Other_11"] = Ct("var a = 0;"),
+            ["gml_Script_jmk_endless_ocean_load"] = Ct(oceanSource)
+        };
+        var recompile = new Dictionary<string, string>(StringComparer.Ordinal);
+        var generated = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        HarborRuntime.ApplyResearch(data, baseline, recompile, generated);
+
+        string patched = recompile["gml_Script_jmk_endless_ocean_load"];
+        Assert.Single(Regex.Matches(patched, @"\bvar jmk_harbor_bite\b"));
+        Assert.Contains("if (jmk_harbor_bite > 0)", patched);
+        Assert.True(patched.IndexOf("swimmer.base_lunge_mod *= 1.2;", StringComparison.Ordinal)
+            < patched.IndexOf("jmk_harbor_bite", StringComparison.Ordinal));
+        Assert.True(patched.IndexOf("jmk_harbor_bite", StringComparison.Ordinal)
+            < patched.IndexOf("swimmer.jmk_endless_ocean_fish", StringComparison.Ordinal));
+
+        var compiler = new CompileGroup(data);
+        compiler.QueueCodeReplace(oceanLoadCode, patched);
+        ModObjects.Compile(compiler);
+
+        // If an optional spawn script exists without a unique anchor, linking must fail clearly instead of skipping silently.
+        var brokenBaseline = new Dictionary<string, CodeText>(baseline, StringComparer.Ordinal)
+        {
+            ["gml_Script_jmk_endless_ocean_load"] = Ct("var swimmer = instance_create(0, 0, Fish);\nswimmer.base_lunge_mod = 1;")
+        };
+        var ex = Assert.Throws<InvalidDataException>(() =>
+            HarborRuntime.ApplyResearch(data, brokenBaseline, new(StringComparer.Ordinal), new(StringComparer.Ordinal)));
+        Assert.Contains("gml_Script_jmk_endless_ocean_load", ex.Message);
+
+        var brokenWeatherBaseline = new Dictionary<string, CodeText>(baseline, StringComparer.Ordinal)
+        {
+            ["gml_Script_jamm_weather_population"] = Ct("var fish = instance_create(0, 0, Fish);\nfish.jamm_weather_owner = 0;")
+        };
+        var weatherEx = Assert.Throws<InvalidDataException>(() =>
+            HarborRuntime.ApplyResearch(data, brokenWeatherBaseline, new(StringComparer.Ordinal), new(StringComparer.Ordinal)));
+        Assert.Contains("gml_Script_jamm_weather_population", weatherEx.Message);
+
+        static CodeText Ct(string text) => new(text, "gml", 0, 0, null, []);
+    }
+
     [Fact]
     public void ResearchBehaviorHandlesHatRecomputeRespawnSecondCatchLevelZeroNoOpAndAnalyticsLureLuck()
     {

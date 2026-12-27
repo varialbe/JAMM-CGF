@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Jamm.Core.Merging;
 using Jamm.Core.Patching;
 using Jamm.ModMaker;
@@ -10,6 +11,12 @@ internal static class HarborRuntime
     internal const string Controller = "jmk_harbor_town_object_harbor";
     private const string Script = "jmk_harbor_town_script_";
     private const string ResearchScript = Script + "research";
+    private static readonly Regex WeatherSpawnAnchor = new(
+        @"fish\.base_lunge_mod\s*=\s*1(?:\.0+)?\s*;",
+        RegexOptions.CultureInvariant);
+    private static readonly Regex OceanSpawnAnchor = new(
+        @"swimmer\.jmk_endless_ocean_fish\s*=\s*(?:true|1(?:\.0+)?)\s*;",
+        RegexOptions.CultureInvariant);
 
     internal static void Apply(UndertaleData data, IReadOnlyDictionary<string, CodeText> baseline,
         Dictionary<string, string> recompile, Dictionary<string, string> generated, List<string> decisions)
@@ -44,6 +51,8 @@ internal static class HarborRuntime
         const string vanillaFormat = "number_to_dollar_string(min(floor(dollars), 999999999))";
         if (Get(wallet).Contains(vanillaFormat, StringComparison.Ordinal))
             Replace(wallet, vanillaFormat, Script + "format(dollars)");
+        else
+            decisions.Add($"WARNING: Harbor Town could not link '{wallet}'; the wallet display keeps its existing formatter.");
 
         // The rod's mouse and gamepad events share these two handlers.
         foreach (int rodEvent in new[] { 15, 16 })
@@ -151,21 +160,24 @@ internal static class HarborRuntime
             """);
 
         // Keep dynamically spawned Weather Pack and Endless Ocean fish in sync with the bite bonus.
-        PatchOptionalSpawn("gml_Script_jamm_weather_population", "fish.base_lunge_mod = 1;",
-            BiteSnippet("fish"));
-        PatchOptionalSpawn("gml_Script_jmk_endless_ocean_load", "swimmer.jmk_endless_ocean_fish = true;",
-            BiteSnippet("swimmer"), insertBefore: true);
+        // Match both source and decompiled boolean/number forms so re-decompiled archives still link.
+        PatchOptionalSpawn("gml_Script_jamm_weather_population", WeatherSpawnAnchor, BiteSnippet("fish"));
+        PatchOptionalSpawn("gml_Script_jmk_endless_ocean_load", OceanSpawnAnchor, BiteSnippet("swimmer"), insertBefore: true);
 
         string Get(string name) => recompile.GetValueOrDefault(name) ?? baseline.GetValueOrDefault(name)?.Text ?? throw Missing(name);
         void Put(string name, string source) => generated[name] = recompile[name] = source;
 
-        void PatchOptionalSpawn(string name, string anchor, string snippet, bool insertBefore = false)
+        void PatchOptionalSpawn(string name, Regex anchor, string snippet, bool insertBefore = false)
         {
             string? body = recompile.GetValueOrDefault(name) ?? baseline.GetValueOrDefault(name)?.Text;
             if (body is null) return;
-            int at = body.IndexOf(anchor, StringComparison.Ordinal);
-            if (at < 0 || body.IndexOf(anchor, at + anchor.Length, StringComparison.Ordinal) >= 0) return;
-            int insertAt = insertBefore ? at : at + anchor.Length;
+            MatchCollection matches = anchor.Matches(body);
+            if (matches.Count != 1)
+                throw Missing(name, matches.Count == 0
+                    ? "the expected fish spawn anchor was not found"
+                    : $"expected 1 fish spawn anchor, found {matches.Count}");
+            Match match = matches[0];
+            int insertAt = insertBefore ? match.Index : match.Index + match.Length;
             Put(name, body.Insert(insertAt, snippet));
         }
 
@@ -179,6 +191,8 @@ internal static class HarborRuntime
             """;
     }
 
-    private static InvalidDataException Missing(string name) =>
-        new($"Harbor Town could not link '{name}'. Build with the August 16 legacy data.win and disable mods that replace this event.");
+    private static InvalidDataException Missing(string name, string? detail = null) =>
+        new(detail is null
+            ? $"Harbor Town could not link '{name}'. Build with the August 16 legacy data.win and disable mods that replace this event."
+            : $"Harbor Town could not link '{name}': {detail}. Build with the August 16 legacy data.win and disable mods that replace this script.");
 }
