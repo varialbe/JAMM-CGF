@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Jamm.Gui.MainWindow" xmlns:local="using:Jamm.Gui"
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Jamm.Gui.MainWindow" xmlns:local="using:Jamm.Gui" xmlns:workshop="using:Jamm.Gui.Workshop"
         Title="JAMM · Cat Goes Fishing Mod Manager" Icon="avares://cgfmm-gui/Assets/jamm.png" Width="1200" Height="800" MinWidth="960" MinHeight="640" WindowStartupLocation="CenterScreen" Background="#071A38">
   <Window.Styles>
     <Style Selector="ListBox.modRows > ListBoxItem">
@@ -293,6 +293,9 @@
           </StackPanel></Grid></Border>
         </Grid>
       </Grid>
+    </TabItem>
+    <TabItem Header="Create">
+      <workshop:WorkshopView/>
     </TabItem>
     </TabControl>
     <Border Grid.Row="2" Classes="card" Margin="24,0"><Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">

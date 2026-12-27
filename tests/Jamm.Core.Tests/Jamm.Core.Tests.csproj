@@ -25,4 +25,7 @@
     <ProjectReference Include="..\..\tools\Jamm.ModMaker\Jamm.ModMaker.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Workshop/golden.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

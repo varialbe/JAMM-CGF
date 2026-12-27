@@ -314,6 +314,17 @@ stays black before the title screen, try a profile with fewer large texture mods
 See also [example mods](example-mods.md), [CLI reference](cli.md),
 [conflict rules](conflicts.md), and [build/recovery details](building.md).
 
+## Create your own mods
+
+Open **Create** and choose Fish, Boat, Rod or Hat. **Look** has the parts and
+colours, **Stats** the numbers. The preview on the left moves; for a fish, your
+mouse is the lure. **Add to my mods** builds the mod and enables it in the selected
+profile. Your designs are kept in the `workshop` folder of the data directory.
+
+Fish also have **Behavior**. Each box is something the fish does, each line in it a
+rule that sends the fish to another box. Click a rule to change it. Drag its dot to
+another box, or into empty water to make a new one. The first rule that fits wins.
+
 ## Browse mods
 
 Open **Browse mods**, select a card to see images and check its content, then press

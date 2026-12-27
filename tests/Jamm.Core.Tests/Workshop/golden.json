@@ -1,0 +1,1011 @@
+[
+ {
+  "design": {
+   "kind": "fish",
+   "name": "Ghöst  \"shy\" ß#1",
+   "text": "It hides as soon as it sees a hook.",
+   "parts": {
+    "body": "reef",
+    "tail": "fork",
+    "fin": "small",
+    "pattern": "stripes",
+    "eyes": "round"
+   },
+   "a": "#ff8a3d",
+   "b": "#ffd166",
+   "picture": null,
+   "stats": {
+    "size": "small",
+    "home": "dock",
+    "value": 300,
+    "speed": 2.3,
+    "strength": 70,
+    "count": 4,
+    "night": false
+   },
+   "brain": [
+    {
+     "act": "wander",
+     "light": "normal",
+     "x": 0,
+     "y": 100,
+     "rules": [
+      {
+       "when": "near",
+       "n": 160,
+       "to": 1
+      }
+     ]
+    },
+    {
+     "act": "flee",
+     "light": "normal",
+     "x": 300,
+     "y": 0,
+     "rules": [
+      {
+       "when": "far",
+       "n": 280,
+       "to": 2
+      }
+     ]
+    },
+    {
+     "act": "rest",
+     "light": "normal",
+     "x": 600,
+     "y": 100,
+     "rules": [
+      {
+       "when": "near",
+       "n": 160,
+       "to": 1
+      },
+      {
+       "when": "time",
+       "n": 3,
+       "to": 0
+      }
+     ]
+    }
+   ]
+  },
+  "art": {
+   "frames": 4
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"fish-ghoest-shy-ss-1\",\n  \"name\": \"Ghöst \\\"shy\\\" ß#1\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the fish Ghöst \\\"shy\\\" ß#1.\",\n  \"fish\": [\n    {\n      \"key\": \"ghoest-shy-ss-1\",\n      \"name\": \"Ghöst \\\"shy\\\" ß#1\",\n      \"size\": \"small\",\n      \"sprite\": \"art/ghoest-shy-ss-1.png\",\n      \"frames\": 4,\n      \"value\": 300,\n      \"xp\": 60,\n      \"stamina\": 70,\n      \"lungeSpeed\": 8,\n      \"lungeRange\": 60,\n      \"speed\": 2.3,\n      \"spawn\": {\n        \"x\": [\n          1100,\n          2400\n        ],\n        \"y\": [\n          1400,\n          1950\n        ],\n        \"count\": 4\n      },\n      \"night\": false,\n      \"description\": \"It hides as soon as it sees a hook.\",\n      \"caughtDescription\": \"You caught Ghöst \\\"shy\\\" ß#1!\",\n      \"hooks\": {\n        \"create\": \"hooks/create.gml\",\n        \"step\": \"hooks/step.gml\"\n      }\n    }\n  ]\n}\n",
+   "hooks/create.gml": "// Starting values for the state machine\nfb_state = 0;\nfb_time = 0;\nfb_glow = 0;\nfb_hide = 0;\nfb_speed = jamm_swim_speed;\nimage_speed = 0.2;\n",
+   "hooks/step.gml": "// State machine. Runs 30 times a second while the fish swims freely.\nvar fb_dist, fb_dir, fb_go, fb_turn, fb_pull;\nfb_glow = 0;\nif (state == 0)\n{\n    fb_dist = 100000;\n    fb_dir = 0;\n    if (instance_exists(Lure))\n    {\n        if (Lure.state == 2)\n        {\n            fb_dist = point_distance(x, y, Lure.x, Lure.y);\n            fb_dir = point_direction(x, y, Lure.x, Lure.y);\n        }\n    }\n\n    // Change state? The first rule that fits wins.\n    fb_time += 1;\n    fb_go = -1;\n    switch (fb_state)\n    {\n        case 0: // Swim around\n            if (fb_dist < 160) fb_go = 1;\n            break;\n        case 1: // Flee from the lure\n            if (fb_dist > 280) fb_go = 2;\n            break;\n        case 2: // Rest\n            if (fb_dist < 160) fb_go = 1;\n            else if (fb_time >= 90) fb_go = 0;\n            break;\n    }\n    if (fb_go >= 0)\n    {\n        fb_state = fb_go;\n        fb_time = 0;\n    }\n\n    // Do what the state says\n    switch (fb_state)\n    {\n        case 0: // Swim around\n            jamm_swim_speed = fb_speed * 1;\n            fb_hide = 0;\n            break;\n        case 1: // Flee from the lure\n            jamm_swim_speed = fb_speed * 3;\n            if (fb_dist < 100000)\n            {\n                hspeed -= lengthdir_x(0.8, fb_dir);\n                vspeed -= lengthdir_y(0.8, fb_dir);\n            }\n            fb_hide = 0;\n            break;\n        case 2: // Rest\n            jamm_swim_speed = fb_speed * 0.15;\n            hspeed *= 0.9;\n            vspeed *= 0.9;\n            fb_hide = 0;\n            break;\n    }\n\n    // Other fish and walls push hard. Keep the pace this state asks for.\n    speed = min(speed, max(0.5, jamm_swim_speed) * 1.6);\n}\nelse\n{\n    fb_hide = 0;\n}\n",
+   "design.json": "{\"kind\":\"fish\",\"name\":\"Ghöst  \\\"shy\\\" ß#1\",\"text\":\"It hides as soon as it sees a hook.\",\"parts\":{\"body\":\"reef\",\"tail\":\"fork\",\"fin\":\"small\",\"pattern\":\"stripes\",\"eyes\":\"round\"},\"a\":\"#ff8a3d\",\"b\":\"#ffd166\",\"picture\":null,\"stats\":{\"size\":\"small\",\"home\":\"dock\",\"value\":300,\"speed\":2.3,\"strength\":70,\"count\":4,\"night\":false},\"brain\":[{\"act\":\"wander\",\"light\":\"normal\",\"x\":0,\"y\":100,\"rules\":[{\"when\":\"near\",\"n\":160,\"to\":1}]},{\"act\":\"flee\",\"light\":\"normal\",\"x\":300,\"y\":0,\"rules\":[{\"when\":\"far\",\"n\":280,\"to\":2}]},{\"act\":\"rest\",\"light\":\"normal\",\"x\":600,\"y\":100,\"rules\":[{\"when\":\"near\",\"n\":160,\"to\":1},{\"when\":\"time\",\"n\":3,\"to\":0}]}]}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "fish",
+   "name": "Ghöst  \"hunter\" ß#1",
+   "text": "It hides as soon as it sees a hook.",
+   "parts": {
+    "body": "reef",
+    "tail": "fork",
+    "fin": "small",
+    "pattern": "stripes",
+    "eyes": "round"
+   },
+   "a": "#ff8a3d",
+   "b": "#ffd166",
+   "picture": null,
+   "stats": {
+    "size": "medium",
+    "home": "dock",
+    "value": 300,
+    "speed": 2.3,
+    "strength": 70,
+    "count": 4,
+    "night": false
+   },
+   "brain": [
+    {
+     "act": "wander",
+     "light": "normal",
+     "x": 0,
+     "y": 100,
+     "rules": [
+      {
+       "when": "near",
+       "n": 300,
+       "to": 1
+      }
+     ]
+    },
+    {
+     "act": "circle",
+     "light": "normal",
+     "x": 300,
+     "y": 0,
+     "rules": [
+      {
+       "when": "time",
+       "n": 3,
+       "to": 2
+      },
+      {
+       "when": "far",
+       "n": 420,
+       "to": 0
+      }
+     ]
+    },
+    {
+     "act": "chase",
+     "light": "glow",
+     "x": 600,
+     "y": 100,
+     "rules": [
+      {
+       "when": "far",
+       "n": 350,
+       "to": 0
+      }
+     ]
+    }
+   ]
+  },
+  "art": {
+   "frames": 1
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"fish-ghoest-hunter-ss-1\",\n  \"name\": \"Ghöst \\\"hunter\\\" ß#1\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the fish Ghöst \\\"hunter\\\" ß#1.\",\n  \"fish\": [\n    {\n      \"key\": \"ghoest-hunter-ss-1\",\n      \"name\": \"Ghöst \\\"hunter\\\" ß#1\",\n      \"size\": \"medium\",\n      \"sprite\": \"art/ghoest-hunter-ss-1.png\",\n      \"frames\": 1,\n      \"value\": 300,\n      \"xp\": 60,\n      \"stamina\": 70,\n      \"lungeSpeed\": 8,\n      \"lungeRange\": 60,\n      \"speed\": 2.3,\n      \"spawn\": {\n        \"x\": [\n          1100,\n          2400\n        ],\n        \"y\": [\n          1400,\n          1950\n        ],\n        \"count\": 4\n      },\n      \"night\": false,\n      \"description\": \"It hides as soon as it sees a hook.\",\n      \"caughtDescription\": \"You caught Ghöst \\\"hunter\\\" ß#1!\",\n      \"hooks\": {\n        \"create\": \"hooks/create.gml\",\n        \"step\": \"hooks/step.gml\",\n        \"draw\": \"hooks/draw.gml\"\n      }\n    }\n  ]\n}\n",
+   "hooks/create.gml": "// Starting values for the state machine\nfb_state = 0;\nfb_time = 0;\nfb_glow = 0;\nfb_hide = 0;\nfb_speed = jamm_swim_speed;\nimage_speed = 0;\n",
+   "hooks/step.gml": "// State machine. Runs 30 times a second while the fish swims freely.\nvar fb_dist, fb_dir, fb_go, fb_turn, fb_pull;\nfb_glow = 0;\nif (state == 0)\n{\n    fb_dist = 100000;\n    fb_dir = 0;\n    if (instance_exists(Lure))\n    {\n        if (Lure.state == 2)\n        {\n            fb_dist = point_distance(x, y, Lure.x, Lure.y);\n            fb_dir = point_direction(x, y, Lure.x, Lure.y);\n        }\n    }\n\n    // Change state? The first rule that fits wins.\n    fb_time += 1;\n    fb_go = -1;\n    switch (fb_state)\n    {\n        case 0: // Swim around\n            if (fb_dist < 300) fb_go = 1;\n            break;\n        case 1: // Circle the lure\n            if (fb_time >= 90) fb_go = 2;\n            else if (fb_dist > 420) fb_go = 0;\n            break;\n        case 2: // Chase the lure\n            if (fb_dist > 350) fb_go = 0;\n            break;\n    }\n    if (fb_go >= 0)\n    {\n        fb_state = fb_go;\n        fb_time = 0;\n    }\n\n    // Do what the state says\n    switch (fb_state)\n    {\n        case 0: // Swim around\n            jamm_swim_speed = fb_speed * 1;\n            fb_hide = 0;\n            break;\n        case 1: // Circle the lure\n            jamm_swim_speed = fb_speed * 1.9;\n            if (fb_dist < 100000)\n            {\n                fb_pull = median(-1, 1, (fb_dist - 130) * 0.02);\n                hspeed += lengthdir_x(0.6, fb_dir + 90) + lengthdir_x(0.6 * fb_pull, fb_dir);\n                vspeed += lengthdir_y(0.6, fb_dir + 90) + lengthdir_y(0.6 * fb_pull, fb_dir);\n            }\n            fb_hide = 0;\n            break;\n        case 2: // Chase the lure\n            jamm_swim_speed = fb_speed * 2.2;\n            if (fb_dist < 100000)\n            {\n                hspeed += lengthdir_x(0.6, fb_dir);\n                vspeed += lengthdir_y(0.6, fb_dir);\n            }\n            fb_glow = 1;\n            fb_hide = 0;\n            break;\n    }\n\n    // Other fish and walls push hard. Keep the pace this state asks for.\n    speed = min(speed, max(0.5, jamm_swim_speed) * 1.6);\n}\nelse\n{\n    fb_hide = 0;\n}\n",
+   "hooks/draw.gml": "// Glow: draw the fish once more, added on top\nif (fb_glow == 1)\n{\n    draw_set_blend_mode(bm_add);\n    draw_sprite_ext(sprite_index, image_index, x, y, image_xscale, image_yscale, image_angle, c_white, 0.45 + (0.3 * sin(current_time * 0.005)));\n    draw_set_blend_mode(bm_normal);\n}\n",
+   "design.json": "{\"kind\":\"fish\",\"name\":\"Ghöst  \\\"hunter\\\" ß#1\",\"text\":\"It hides as soon as it sees a hook.\",\"parts\":{\"body\":\"reef\",\"tail\":\"fork\",\"fin\":\"small\",\"pattern\":\"stripes\",\"eyes\":\"round\"},\"a\":\"#ff8a3d\",\"b\":\"#ffd166\",\"picture\":null,\"stats\":{\"size\":\"medium\",\"home\":\"dock\",\"value\":300,\"speed\":2.3,\"strength\":70,\"count\":4,\"night\":false},\"brain\":[{\"act\":\"wander\",\"light\":\"normal\",\"x\":0,\"y\":100,\"rules\":[{\"when\":\"near\",\"n\":300,\"to\":1}]},{\"act\":\"circle\",\"light\":\"normal\",\"x\":300,\"y\":0,\"rules\":[{\"when\":\"time\",\"n\":3,\"to\":2},{\"when\":\"far\",\"n\":420,\"to\":0}]},{\"act\":\"chase\",\"light\":\"glow\",\"x\":600,\"y\":100,\"rules\":[{\"when\":\"far\",\"n\":350,\"to\":0}]}]}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "fish",
+   "name": "Ghöst  \"ghost\" ß#1",
+   "text": "It hides as soon as it sees a hook.",
+   "parts": {
+    "body": "reef",
+    "tail": "fork",
+    "fin": "small",
+    "pattern": "stripes",
+    "eyes": "round"
+   },
+   "a": "#ff8a3d",
+   "b": "#ffd166",
+   "picture": null,
+   "stats": {
+    "size": "large",
+    "home": "dock",
+    "value": 300,
+    "speed": 2.3,
+    "strength": 70,
+    "count": 4,
+    "night": false
+   },
+   "brain": [
+    {
+     "act": "wander",
+     "light": "normal",
+     "x": 0,
+     "y": 100,
+     "rules": [
+      {
+       "when": "near",
+       "n": 220,
+       "to": 1
+      },
+      {
+       "when": "night",
+       "n": 0,
+       "to": 2
+      }
+     ]
+    },
+    {
+     "act": "dive",
+     "light": "hide",
+     "x": 300,
+     "y": 0,
+     "rules": [
+      {
+       "when": "time",
+       "n": 4,
+       "to": 0
+      }
+     ]
+    },
+    {
+     "act": "dart",
+     "light": "glow",
+     "x": 300,
+     "y": 200,
+     "rules": [
+      {
+       "when": "day",
+       "n": 0,
+       "to": 0
+      }
+     ]
+    }
+   ]
+  },
+  "art": {
+   "frames": 4
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"fish-ghoest-ghost-ss-1\",\n  \"name\": \"Ghöst \\\"ghost\\\" ß#1\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the fish Ghöst \\\"ghost\\\" ß#1.\",\n  \"fish\": [\n    {\n      \"key\": \"ghoest-ghost-ss-1\",\n      \"name\": \"Ghöst \\\"ghost\\\" ß#1\",\n      \"size\": \"large\",\n      \"sprite\": \"art/ghoest-ghost-ss-1.png\",\n      \"frames\": 4,\n      \"value\": 300,\n      \"xp\": 60,\n      \"stamina\": 70,\n      \"lungeSpeed\": 8,\n      \"lungeRange\": 60,\n      \"speed\": 2.3,\n      \"spawn\": {\n        \"x\": [\n          1100,\n          2400\n        ],\n        \"y\": [\n          1400,\n          1950\n        ],\n        \"count\": 4\n      },\n      \"night\": true,\n      \"description\": \"It hides as soon as it sees a hook.\",\n      \"caughtDescription\": \"You caught Ghöst \\\"ghost\\\" ß#1!\",\n      \"hooks\": {\n        \"create\": \"hooks/create.gml\",\n        \"step\": \"hooks/step.gml\",\n        \"draw\": \"hooks/draw.gml\"\n      }\n    }\n  ]\n}\n",
+   "hooks/create.gml": "// Starting values for the state machine\nfb_state = 0;\nfb_time = 0;\nfb_glow = 0;\nfb_hide = 0;\nfb_speed = jamm_swim_speed;\nimage_speed = 0.2;\n",
+   "hooks/step.gml": "// State machine. Runs 30 times a second while the fish swims freely.\nvar fb_dist, fb_dir, fb_go, fb_turn, fb_pull;\nfb_glow = 0;\nif (state == 0)\n{\n    fb_dist = 100000;\n    fb_dir = 0;\n    if (instance_exists(Lure))\n    {\n        if (Lure.state == 2)\n        {\n            fb_dist = point_distance(x, y, Lure.x, Lure.y);\n            fb_dir = point_direction(x, y, Lure.x, Lure.y);\n        }\n    }\n\n    // Change state? The first rule that fits wins.\n    fb_time += 1;\n    fb_go = -1;\n    switch (fb_state)\n    {\n        case 0: // Swim around\n            if (fb_dist < 220) fb_go = 1;\n            else if (is_it_night()) fb_go = 2;\n            break;\n        case 1: // Dive down\n            if (fb_time >= 120) fb_go = 0;\n            break;\n        case 2: // Dart about\n            if (!is_it_night()) fb_go = 0;\n            break;\n    }\n    if (fb_go >= 0)\n    {\n        fb_state = fb_go;\n        fb_time = 0;\n    }\n\n    // Do what the state says\n    switch (fb_state)\n    {\n        case 0: // Swim around\n            jamm_swim_speed = fb_speed * 1;\n            fb_hide = 0;\n            break;\n        case 1: // Dive down\n            jamm_swim_speed = fb_speed * 1.8;\n            if (y < start_y + 450) vspeed += 0.5;\n            fb_hide = 1;\n            break;\n        case 2: // Dart about\n            jamm_swim_speed = fb_speed * 2.6;\n            if (random(1) < 0.07)\n            {\n                fb_turn = random(360);\n                hspeed += lengthdir_x(5, fb_turn);\n                vspeed += lengthdir_y(3, fb_turn);\n            }\n            fb_glow = 1;\n            fb_hide = 0;\n            break;\n    }\n\n    // Other fish and walls push hard. Keep the pace this state asks for.\n    speed = min(speed, max(0.5, jamm_swim_speed) * 1.6);\n}\nelse\n{\n    fb_hide = 0;\n}\n\n// Fade in and out\nif (fb_hide == 1) image_alpha = max(0.12, image_alpha - 0.05);\nelse if (state == 0 || state == 1 || state == 3) image_alpha = min(1, image_alpha + 0.1);\n",
+   "hooks/draw.gml": "// Glow: draw the fish once more, added on top\nif (fb_glow == 1)\n{\n    draw_set_blend_mode(bm_add);\n    draw_sprite_ext(sprite_index, image_index, x, y, image_xscale, image_yscale, image_angle, c_white, 0.45 + (0.3 * sin(current_time * 0.005)));\n    draw_set_blend_mode(bm_normal);\n}\n",
+   "design.json": "{\"kind\":\"fish\",\"name\":\"Ghöst  \\\"ghost\\\" ß#1\",\"text\":\"It hides as soon as it sees a hook.\",\"parts\":{\"body\":\"reef\",\"tail\":\"fork\",\"fin\":\"small\",\"pattern\":\"stripes\",\"eyes\":\"round\"},\"a\":\"#ff8a3d\",\"b\":\"#ffd166\",\"picture\":null,\"stats\":{\"size\":\"large\",\"home\":\"dock\",\"value\":300,\"speed\":2.3,\"strength\":70,\"count\":4,\"night\":false},\"brain\":[{\"act\":\"wander\",\"light\":\"normal\",\"x\":0,\"y\":100,\"rules\":[{\"when\":\"near\",\"n\":220,\"to\":1},{\"when\":\"night\",\"n\":0,\"to\":2}]},{\"act\":\"dive\",\"light\":\"hide\",\"x\":300,\"y\":0,\"rules\":[{\"when\":\"time\",\"n\":4,\"to\":0}]},{\"act\":\"dart\",\"light\":\"glow\",\"x\":300,\"y\":200,\"rules\":[{\"when\":\"day\",\"n\":0,\"to\":0}]}]}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "fish",
+   "name": "Ghöst  \"lazy\" ß#1",
+   "text": "It hides as soon as it sees a hook.",
+   "parts": {
+    "body": "reef",
+    "tail": "fork",
+    "fin": "small",
+    "pattern": "stripes",
+    "eyes": "round"
+   },
+   "a": "#ff8a3d",
+   "b": "#ffd166",
+   "picture": null,
+   "stats": {
+    "size": "huge",
+    "home": "dock",
+    "value": 300,
+    "speed": 2.3,
+    "strength": 70,
+    "count": 4,
+    "night": false
+   },
+   "brain": [
+    {
+     "act": "rest",
+     "light": "normal",
+     "x": 0,
+     "y": 0,
+     "rules": [
+      {
+       "when": "chance",
+       "n": 4,
+       "to": 1
+      }
+     ]
+    },
+    {
+     "act": "wander",
+     "light": "normal",
+     "x": 300,
+     "y": 0,
+     "rules": [
+      {
+       "when": "time",
+       "n": 5,
+       "to": 0
+      }
+     ]
+    }
+   ]
+  },
+  "art": {
+   "frames": 1
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"fish-ghoest-lazy-ss-1\",\n  \"name\": \"Ghöst \\\"lazy\\\" ß#1\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the fish Ghöst \\\"lazy\\\" ß#1.\",\n  \"fish\": [\n    {\n      \"key\": \"ghoest-lazy-ss-1\",\n      \"name\": \"Ghöst \\\"lazy\\\" ß#1\",\n      \"size\": \"huge\",\n      \"sprite\": \"art/ghoest-lazy-ss-1.png\",\n      \"frames\": 1,\n      \"value\": 300,\n      \"xp\": 60,\n      \"stamina\": 70,\n      \"lungeSpeed\": 8,\n      \"lungeRange\": 60,\n      \"speed\": 2.3,\n      \"spawn\": {\n        \"x\": [\n          1100,\n          2400\n        ],\n        \"y\": [\n          1400,\n          1950\n        ],\n        \"count\": 4\n      },\n      \"night\": false,\n      \"description\": \"It hides as soon as it sees a hook.\",\n      \"caughtDescription\": \"You caught Ghöst \\\"lazy\\\" ß#1!\",\n      \"hooks\": {\n        \"create\": \"hooks/create.gml\",\n        \"step\": \"hooks/step.gml\"\n      }\n    }\n  ]\n}\n",
+   "hooks/create.gml": "// Starting values for the state machine\nfb_state = 0;\nfb_time = 0;\nfb_glow = 0;\nfb_hide = 0;\nfb_speed = jamm_swim_speed;\nimage_speed = 0;\n",
+   "hooks/step.gml": "// State machine. Runs 30 times a second while the fish swims freely.\nvar fb_dist, fb_dir, fb_go, fb_turn, fb_pull;\nfb_glow = 0;\nif (state == 0)\n{\n    fb_dist = 100000;\n    fb_dir = 0;\n    if (instance_exists(Lure))\n    {\n        if (Lure.state == 2)\n        {\n            fb_dist = point_distance(x, y, Lure.x, Lure.y);\n            fb_dir = point_direction(x, y, Lure.x, Lure.y);\n        }\n    }\n\n    // Change state? The first rule that fits wins.\n    fb_time += 1;\n    fb_go = -1;\n    switch (fb_state)\n    {\n        case 0: // Rest\n            if (random(120) < 1) fb_go = 1;\n            break;\n        case 1: // Swim around\n            if (fb_time >= 150) fb_go = 0;\n            break;\n    }\n    if (fb_go >= 0)\n    {\n        fb_state = fb_go;\n        fb_time = 0;\n    }\n\n    // Do what the state says\n    switch (fb_state)\n    {\n        case 0: // Rest\n            jamm_swim_speed = fb_speed * 0.15;\n            hspeed *= 0.9;\n            vspeed *= 0.9;\n            fb_hide = 0;\n            break;\n        case 1: // Swim around\n            jamm_swim_speed = fb_speed * 1;\n            fb_hide = 0;\n            break;\n    }\n\n    // Other fish and walls push hard. Keep the pace this state asks for.\n    speed = min(speed, max(0.5, jamm_swim_speed) * 1.6);\n}\nelse\n{\n    fb_hide = 0;\n}\n",
+   "design.json": "{\"kind\":\"fish\",\"name\":\"Ghöst  \\\"lazy\\\" ß#1\",\"text\":\"It hides as soon as it sees a hook.\",\"parts\":{\"body\":\"reef\",\"tail\":\"fork\",\"fin\":\"small\",\"pattern\":\"stripes\",\"eyes\":\"round\"},\"a\":\"#ff8a3d\",\"b\":\"#ffd166\",\"picture\":null,\"stats\":{\"size\":\"huge\",\"home\":\"dock\",\"value\":300,\"speed\":2.3,\"strength\":70,\"count\":4,\"night\":false},\"brain\":[{\"act\":\"rest\",\"light\":\"normal\",\"x\":0,\"y\":0,\"rules\":[{\"when\":\"chance\",\"n\":4,\"to\":1}]},{\"act\":\"wander\",\"light\":\"normal\",\"x\":300,\"y\":0,\"rules\":[{\"when\":\"time\",\"n\":5,\"to\":0}]}]}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "fish",
+   "name": "💧",
+   "text": "",
+   "parts": {
+    "body": "reef",
+    "tail": "fork",
+    "fin": "small",
+    "pattern": "stripes",
+    "eyes": "round"
+   },
+   "a": "#ff8a3d",
+   "b": "#ffd166",
+   "picture": null,
+   "stats": {
+    "size": "medium",
+    "home": "far",
+    "value": 25,
+    "speed": 1.5,
+    "strength": 70,
+    "count": 4,
+    "night": false
+   },
+   "brain": [
+    {
+     "act": "wander",
+     "light": "normal",
+     "x": 0,
+     "y": 0,
+     "rules": []
+    },
+    {
+     "act": "rest",
+     "light": "glow",
+     "x": 1,
+     "y": -1,
+     "rules": [
+      {
+       "when": "near",
+       "n": 160,
+       "to": 2
+      }
+     ]
+    },
+    {
+     "act": "dart",
+     "light": "hide",
+     "x": 2,
+     "y": -2,
+     "rules": [
+      {
+       "when": "near",
+       "n": 160,
+       "to": 3
+      },
+      {
+       "when": "far",
+       "n": 280,
+       "to": 3
+      }
+     ]
+    },
+    {
+     "act": "flee",
+     "light": "normal",
+     "x": 3,
+     "y": -3,
+     "rules": [
+      {
+       "when": "near",
+       "n": 160,
+       "to": 4
+      },
+      {
+       "when": "far",
+       "n": 280,
+       "to": 4
+      },
+      {
+       "when": "time",
+       "n": 3,
+       "to": 4
+      }
+     ]
+    },
+    {
+     "act": "chase",
+     "light": "glow",
+     "x": 4,
+     "y": -4,
+     "rules": [
+      {
+       "when": "near",
+       "n": 160,
+       "to": 5
+      },
+      {
+       "when": "far",
+       "n": 280,
+       "to": 5
+      },
+      {
+       "when": "time",
+       "n": 3,
+       "to": 5
+      },
+      {
+       "when": "chance",
+       "n": 5,
+       "to": 5
+      }
+     ]
+    },
+    {
+     "act": "circle",
+     "light": "hide",
+     "x": 5,
+     "y": -5,
+     "rules": [
+      {
+       "when": "near",
+       "n": 160,
+       "to": 6
+      },
+      {
+       "when": "far",
+       "n": 280,
+       "to": 6
+      },
+      {
+       "when": "time",
+       "n": 3,
+       "to": 6
+      },
+      {
+       "when": "chance",
+       "n": 5,
+       "to": 6
+      },
+      {
+       "when": "night",
+       "n": 0,
+       "to": 6
+      }
+     ]
+    },
+    {
+     "act": "dive",
+     "light": "normal",
+     "x": 6,
+     "y": -6,
+     "rules": []
+    },
+    {
+     "act": "rise",
+     "light": "glow",
+     "x": 7,
+     "y": -7,
+     "rules": [
+      {
+       "when": "near",
+       "n": 160,
+       "to": 0
+      }
+     ]
+    }
+   ]
+  },
+  "art": {
+   "frames": 4
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"fish-my-fish\",\n  \"name\": \"💧\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the fish 💧.\",\n  \"fish\": [\n    {\n      \"key\": \"my-fish\",\n      \"name\": \"💧\",\n      \"size\": \"medium\",\n      \"sprite\": \"art/my-fish.png\",\n      \"frames\": 4,\n      \"value\": 25,\n      \"xp\": 10,\n      \"stamina\": 70,\n      \"lungeSpeed\": 8,\n      \"lungeRange\": 60,\n      \"speed\": 1.5,\n      \"spawn\": {\n        \"x\": [\n          1400,\n          2800\n        ],\n        \"y\": [\n          1600,\n          2300\n        ],\n        \"count\": 4\n      },\n      \"night\": true,\n      \"caughtDescription\": \"You caught 💧!\",\n      \"hooks\": {\n        \"create\": \"hooks/create.gml\",\n        \"step\": \"hooks/step.gml\",\n        \"draw\": \"hooks/draw.gml\"\n      }\n    }\n  ]\n}\n",
+   "hooks/create.gml": "// Starting values for the state machine\nfb_state = 0;\nfb_time = 0;\nfb_glow = 0;\nfb_hide = 0;\nfb_speed = jamm_swim_speed;\nimage_speed = 0.2;\n",
+   "hooks/step.gml": "// State machine. Runs 30 times a second while the fish swims freely.\nvar fb_dist, fb_dir, fb_go, fb_turn, fb_pull;\nfb_glow = 0;\nif (state == 0)\n{\n    fb_dist = 100000;\n    fb_dir = 0;\n    if (instance_exists(Lure))\n    {\n        if (Lure.state == 2)\n        {\n            fb_dist = point_distance(x, y, Lure.x, Lure.y);\n            fb_dir = point_direction(x, y, Lure.x, Lure.y);\n        }\n    }\n\n    // Change state? The first rule that fits wins.\n    fb_time += 1;\n    fb_go = -1;\n    switch (fb_state)\n    {\n        case 0: // Swim around\n            break;\n        case 1: // Rest\n            if (fb_dist < 160) fb_go = 2;\n            break;\n        case 2: // Dart about\n            if (fb_dist < 160) fb_go = 3;\n            else if (fb_dist > 280) fb_go = 3;\n            break;\n        case 3: // Flee from the lure\n            if (fb_dist < 160) fb_go = 4;\n            else if (fb_dist > 280) fb_go = 4;\n            else if (fb_time >= 90) fb_go = 4;\n            break;\n        case 4: // Chase the lure\n            if (fb_dist < 160) fb_go = 5;\n            else if (fb_dist > 280) fb_go = 5;\n            else if (fb_time >= 90) fb_go = 5;\n            else if (random(150) < 1) fb_go = 5;\n            break;\n        case 5: // Circle the lure\n            if (fb_dist < 160) fb_go = 6;\n            else if (fb_dist > 280) fb_go = 6;\n            else if (fb_time >= 90) fb_go = 6;\n            else if (random(150) < 1) fb_go = 6;\n            else if (is_it_night()) fb_go = 6;\n            break;\n        case 6: // Dive down\n            break;\n        case 7: // Swim up\n            if (fb_dist < 160) fb_go = 0;\n            break;\n    }\n    if (fb_go >= 0)\n    {\n        fb_state = fb_go;\n        fb_time = 0;\n    }\n\n    // Do what the state says\n    switch (fb_state)\n    {\n        case 0: // Swim around\n            jamm_swim_speed = fb_speed * 1;\n            fb_hide = 0;\n            break;\n        case 1: // Rest\n            jamm_swim_speed = fb_speed * 0.15;\n            hspeed *= 0.9;\n            vspeed *= 0.9;\n            fb_glow = 1;\n            fb_hide = 0;\n            break;\n        case 2: // Dart about\n            jamm_swim_speed = fb_speed * 2.6;\n            if (random(1) < 0.07)\n            {\n                fb_turn = random(360);\n                hspeed += lengthdir_x(5, fb_turn);\n                vspeed += lengthdir_y(3, fb_turn);\n            }\n            fb_hide = 1;\n            break;\n        case 3: // Flee from the lure\n            jamm_swim_speed = fb_speed * 3;\n            if (fb_dist < 100000)\n            {\n                hspeed -= lengthdir_x(0.8, fb_dir);\n                vspeed -= lengthdir_y(0.8, fb_dir);\n            }\n            fb_hide = 0;\n            break;\n        case 4: // Chase the lure\n            jamm_swim_speed = fb_speed * 2.2;\n            if (fb_dist < 100000)\n            {\n                hspeed += lengthdir_x(0.6, fb_dir);\n                vspeed += lengthdir_y(0.6, fb_dir);\n            }\n            fb_glow = 1;\n            fb_hide = 0;\n            break;\n        case 5: // Circle the lure\n            jamm_swim_speed = fb_speed * 1.9;\n            if (fb_dist < 100000)\n            {\n                fb_pull = median(-1, 1, (fb_dist - 130) * 0.02);\n                hspeed += lengthdir_x(0.6, fb_dir + 90) + lengthdir_x(0.6 * fb_pull, fb_dir);\n                vspeed += lengthdir_y(0.6, fb_dir + 90) + lengthdir_y(0.6 * fb_pull, fb_dir);\n            }\n            fb_hide = 1;\n            break;\n        case 6: // Dive down\n            jamm_swim_speed = fb_speed * 1.8;\n            if (y < start_y + 450) vspeed += 0.5;\n            fb_hide = 0;\n            break;\n        case 7: // Swim up\n            jamm_swim_speed = fb_speed * 1.8;\n            if (y > max(1340, start_y - 450)) vspeed -= 0.5;\n            fb_glow = 1;\n            fb_hide = 0;\n            break;\n    }\n\n    // Other fish and walls push hard. Keep the pace this state asks for.\n    speed = min(speed, max(0.5, jamm_swim_speed) * 1.6);\n}\nelse\n{\n    fb_hide = 0;\n}\n\n// Fade in and out\nif (fb_hide == 1) image_alpha = max(0.12, image_alpha - 0.05);\nelse if (state == 0 || state == 1 || state == 3) image_alpha = min(1, image_alpha + 0.1);\n",
+   "hooks/draw.gml": "// Glow: draw the fish once more, added on top\nif (fb_glow == 1)\n{\n    draw_set_blend_mode(bm_add);\n    draw_sprite_ext(sprite_index, image_index, x, y, image_xscale, image_yscale, image_angle, c_white, 0.45 + (0.3 * sin(current_time * 0.005)));\n    draw_set_blend_mode(bm_normal);\n}\n",
+   "design.json": "{\"kind\":\"fish\",\"name\":\"💧\",\"text\":\"\",\"parts\":{\"body\":\"reef\",\"tail\":\"fork\",\"fin\":\"small\",\"pattern\":\"stripes\",\"eyes\":\"round\"},\"a\":\"#ff8a3d\",\"b\":\"#ffd166\",\"picture\":null,\"stats\":{\"size\":\"medium\",\"home\":\"far\",\"value\":25,\"speed\":1.5,\"strength\":70,\"count\":4,\"night\":false},\"brain\":[{\"act\":\"wander\",\"light\":\"normal\",\"x\":0,\"y\":0,\"rules\":[]},{\"act\":\"rest\",\"light\":\"glow\",\"x\":1,\"y\":-1,\"rules\":[{\"when\":\"near\",\"n\":160,\"to\":2}]},{\"act\":\"dart\",\"light\":\"hide\",\"x\":2,\"y\":-2,\"rules\":[{\"when\":\"near\",\"n\":160,\"to\":3},{\"when\":\"far\",\"n\":280,\"to\":3}]},{\"act\":\"flee\",\"light\":\"normal\",\"x\":3,\"y\":-3,\"rules\":[{\"when\":\"near\",\"n\":160,\"to\":4},{\"when\":\"far\",\"n\":280,\"to\":4},{\"when\":\"time\",\"n\":3,\"to\":4}]},{\"act\":\"chase\",\"light\":\"glow\",\"x\":4,\"y\":-4,\"rules\":[{\"when\":\"near\",\"n\":160,\"to\":5},{\"when\":\"far\",\"n\":280,\"to\":5},{\"when\":\"time\",\"n\":3,\"to\":5},{\"when\":\"chance\",\"n\":5,\"to\":5}]},{\"act\":\"circle\",\"light\":\"hide\",\"x\":5,\"y\":-5,\"rules\":[{\"when\":\"near\",\"n\":160,\"to\":6},{\"when\":\"far\",\"n\":280,\"to\":6},{\"when\":\"time\",\"n\":3,\"to\":6},{\"when\":\"chance\",\"n\":5,\"to\":6},{\"when\":\"night\",\"n\":0,\"to\":6}]},{\"act\":\"dive\",\"light\":\"normal\",\"x\":6,\"y\":-6,\"rules\":[]},{\"act\":\"rise\",\"light\":\"glow\",\"x\":7,\"y\":-7,\"rules\":[{\"when\":\"near\",\"n\":160,\"to\":0}]}]}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "boat",
+   "name": "rowboat",
+   "text": "Small, round and very proud of it.",
+   "parts": {
+    "hull": "rowboat",
+    "top": "parasol",
+    "extra": "duck",
+    "pattern": "stripe"
+   },
+   "a": "#ff3366",
+   "b": "#f5f5f7",
+   "picture": null,
+   "stats": {
+    "speed": 7.5,
+    "room": 8,
+    "reach": 14000,
+    "cost": 15000,
+    "owned": false
+   }
+  },
+  "art": {
+   "origin": [
+    481,
+    323
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"boat-rowboat\",\n  \"name\": \"rowboat\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the boat rowboat.\",\n  \"boats\": [\n    {\n      \"key\": \"rowboat\",\n      \"name\": \"rowboat\",\n      \"cost\": 15000,\n      \"card\": \"art/rowboat-card.png\",\n      \"sprite\": \"art/rowboat.png\",\n      \"description\": \"Small, round and very proud of it.\",\n      \"unlocked\": false,\n      \"stats\": {\n        \"maxSpeed\": 7.5,\n        \"capacity\": 8,\n        \"maxDistance\": 14000,\n        \"moveBonus\": 0\n      },\n      \"origin\": [\n        481,\n        323\n      ],\n      \"hooks\": {\n        \"create\": \"hooks/create.gml\",\n        \"step\": \"hooks/step.gml\"\n      }\n    }\n  ]\n}\n",
+   "hooks/create.gml": "// Lures and fish touch the hull, not the roof\nmask_index = spr_boat_1;\n\n// Where the catch lies. The game counts the depth from the top of the picture.\ndeposit_start = 210;\ndeposit_stop = -30;\ndeposit_depth = 22 + ((sprite_get_yoffset(sprite_index) - sprite_get_bbox_top(sprite_index)) * 0.5);\n",
+   "hooks/step.gml": "// The game lands fish at the top of the picture. Let them drop to the deck.\nwith (Fish)\n{\n    if (state == 4)\n    {\n        if (onBoat && stuck && stick_target == other.id && y < other.y + -8) stuck = 0;\n    }\n}\n",
+   "design.json": "{\"kind\":\"boat\",\"name\":\"rowboat\",\"text\":\"Small, round and very proud of it.\",\"parts\":{\"hull\":\"rowboat\",\"top\":\"parasol\",\"extra\":\"duck\",\"pattern\":\"stripe\"},\"a\":\"#ff3366\",\"b\":\"#f5f5f7\",\"picture\":null,\"stats\":{\"speed\":7.5,\"room\":8,\"reach\":14000,\"cost\":15000,\"owned\":false}}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "boat",
+   "name": "cruiser",
+   "text": "Small, round and very proud of it.",
+   "parts": {
+    "hull": "cruiser",
+    "top": "parasol",
+    "extra": "duck",
+    "pattern": "stripe"
+   },
+   "a": "#ff3366",
+   "b": "#f5f5f7",
+   "picture": null,
+   "stats": {
+    "speed": 7.5,
+    "room": 8,
+    "reach": 14000,
+    "cost": 15000,
+    "owned": false
+   }
+  },
+  "art": {
+   "origin": [
+    481,
+    323
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"boat-cruiser\",\n  \"name\": \"cruiser\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the boat cruiser.\",\n  \"boats\": [\n    {\n      \"key\": \"cruiser\",\n      \"name\": \"cruiser\",\n      \"cost\": 15000,\n      \"card\": \"art/cruiser-card.png\",\n      \"sprite\": \"art/cruiser.png\",\n      \"description\": \"Small, round and very proud of it.\",\n      \"unlocked\": false,\n      \"stats\": {\n        \"maxSpeed\": 7.5,\n        \"capacity\": 8,\n        \"maxDistance\": 14000,\n        \"moveBonus\": 0\n      },\n      \"origin\": [\n        481,\n        323\n      ],\n      \"hooks\": {\n        \"create\": \"hooks/create.gml\",\n        \"step\": \"hooks/step.gml\"\n      }\n    }\n  ]\n}\n",
+   "hooks/create.gml": "// Lures and fish touch the hull, not the roof\nmask_index = spr_boat_1;\n\n// Where the catch lies. The game counts the depth from the top of the picture.\ndeposit_start = 320;\ndeposit_stop = -30;\ndeposit_depth = 58 + ((sprite_get_yoffset(sprite_index) - sprite_get_bbox_top(sprite_index)) * 0.5);\n",
+   "hooks/step.gml": "// The game lands fish at the top of the picture. Let them drop to the deck.\nwith (Fish)\n{\n    if (state == 4)\n    {\n        if (onBoat && stuck && stick_target == other.id && y < other.y + 28) stuck = 0;\n    }\n}\n",
+   "design.json": "{\"kind\":\"boat\",\"name\":\"cruiser\",\"text\":\"Small, round and very proud of it.\",\"parts\":{\"hull\":\"cruiser\",\"top\":\"parasol\",\"extra\":\"duck\",\"pattern\":\"stripe\"},\"a\":\"#ff3366\",\"b\":\"#f5f5f7\",\"picture\":null,\"stats\":{\"speed\":7.5,\"room\":8,\"reach\":14000,\"cost\":15000,\"owned\":false}}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "boat",
+   "name": "speedboat",
+   "text": "Small, round and very proud of it.",
+   "parts": {
+    "hull": "speedboat",
+    "top": "parasol",
+    "extra": "duck",
+    "pattern": "stripe"
+   },
+   "a": "#ff3366",
+   "b": "#f5f5f7",
+   "picture": null,
+   "stats": {
+    "speed": 7.5,
+    "room": 8,
+    "reach": 14000,
+    "cost": 15000,
+    "owned": false
+   }
+  },
+  "art": {
+   "origin": [
+    481,
+    323
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"boat-speedboat\",\n  \"name\": \"speedboat\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the boat speedboat.\",\n  \"boats\": [\n    {\n      \"key\": \"speedboat\",\n      \"name\": \"speedboat\",\n      \"cost\": 15000,\n      \"card\": \"art/speedboat-card.png\",\n      \"sprite\": \"art/speedboat.png\",\n      \"description\": \"Small, round and very proud of it.\",\n      \"unlocked\": false,\n      \"stats\": {\n        \"maxSpeed\": 7.5,\n        \"capacity\": 8,\n        \"maxDistance\": 14000,\n        \"moveBonus\": 0\n      },\n      \"origin\": [\n        481,\n        323\n      ],\n      \"hooks\": {\n        \"create\": \"hooks/create.gml\",\n        \"step\": \"hooks/step.gml\"\n      }\n    }\n  ]\n}\n",
+   "hooks/create.gml": "// Lures and fish touch the hull, not the roof\nmask_index = spr_boat_1;\n\n// Where the catch lies. The game counts the depth from the top of the picture.\ndeposit_start = 311;\ndeposit_stop = -30;\ndeposit_depth = 44 + ((sprite_get_yoffset(sprite_index) - sprite_get_bbox_top(sprite_index)) * 0.5);\n",
+   "hooks/step.gml": "// The game lands fish at the top of the picture. Let them drop to the deck.\nwith (Fish)\n{\n    if (state == 4)\n    {\n        if (onBoat && stuck && stick_target == other.id && y < other.y + 14) stuck = 0;\n    }\n}\n",
+   "design.json": "{\"kind\":\"boat\",\"name\":\"speedboat\",\"text\":\"Small, round and very proud of it.\",\"parts\":{\"hull\":\"speedboat\",\"top\":\"parasol\",\"extra\":\"duck\",\"pattern\":\"stripe\"},\"a\":\"#ff3366\",\"b\":\"#f5f5f7\",\"picture\":null,\"stats\":{\"speed\":7.5,\"room\":8,\"reach\":14000,\"cost\":15000,\"owned\":false}}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "boat",
+   "name": "raft",
+   "text": "Small, round and very proud of it.",
+   "parts": {
+    "hull": "raft",
+    "top": "parasol",
+    "extra": "duck",
+    "pattern": "stripe"
+   },
+   "a": "#ff3366",
+   "b": "#f5f5f7",
+   "picture": null,
+   "stats": {
+    "speed": 7.5,
+    "room": 8,
+    "reach": 14000,
+    "cost": 15000,
+    "owned": true
+   }
+  },
+  "art": {
+   "origin": [
+    481,
+    323
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"boat-raft\",\n  \"name\": \"raft\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the boat raft.\",\n  \"boats\": [\n    {\n      \"key\": \"raft\",\n      \"name\": \"raft\",\n      \"cost\": 15000,\n      \"card\": \"art/raft-card.png\",\n      \"sprite\": \"art/raft.png\",\n      \"description\": \"Small, round and very proud of it.\",\n      \"unlocked\": true,\n      \"stats\": {\n        \"maxSpeed\": 7.5,\n        \"capacity\": 8,\n        \"maxDistance\": 14000,\n        \"moveBonus\": 0\n      },\n      \"origin\": [\n        481,\n        323\n      ],\n      \"hooks\": {\n        \"create\": \"hooks/create.gml\",\n        \"step\": \"hooks/step.gml\"\n      }\n    }\n  ]\n}\n",
+   "hooks/create.gml": "// Lures and fish touch the hull, not the roof\nmask_index = spr_boat_1;\n\n// Where the catch lies. The game counts the depth from the top of the picture.\ndeposit_start = 293;\ndeposit_stop = -30;\ndeposit_depth = 23 + ((sprite_get_yoffset(sprite_index) - sprite_get_bbox_top(sprite_index)) * 0.5);\n",
+   "hooks/step.gml": "// The game lands fish at the top of the picture. Let them drop to the deck.\nwith (Fish)\n{\n    if (state == 4)\n    {\n        if (onBoat && stuck && stick_target == other.id && y < other.y + -7) stuck = 0;\n    }\n}\n",
+   "design.json": "{\"kind\":\"boat\",\"name\":\"raft\",\"text\":\"Small, round and very proud of it.\",\"parts\":{\"hull\":\"raft\",\"top\":\"parasol\",\"extra\":\"duck\",\"pattern\":\"stripe\"},\"a\":\"#ff3366\",\"b\":\"#f5f5f7\",\"picture\":null,\"stats\":{\"speed\":7.5,\"room\":8,\"reach\":14000,\"cost\":15000,\"owned\":true}}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "boat",
+   "name": "bathtub",
+   "text": "Small, round and very proud of it.",
+   "parts": {
+    "hull": "bathtub",
+    "top": "parasol",
+    "extra": "duck",
+    "pattern": "stripe"
+   },
+   "a": "#ff3366",
+   "b": "#f5f5f7",
+   "picture": null,
+   "stats": {
+    "speed": 7.5,
+    "room": 8,
+    "reach": 14000,
+    "cost": 15000,
+    "owned": false
+   }
+  },
+  "art": {
+   "origin": [
+    481,
+    323
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"boat-bathtub\",\n  \"name\": \"bathtub\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the boat bathtub.\",\n  \"boats\": [\n    {\n      \"key\": \"bathtub\",\n      \"name\": \"bathtub\",\n      \"cost\": 15000,\n      \"card\": \"art/bathtub-card.png\",\n      \"sprite\": \"art/bathtub.png\",\n      \"description\": \"Small, round and very proud of it.\",\n      \"unlocked\": false,\n      \"stats\": {\n        \"maxSpeed\": 7.5,\n        \"capacity\": 8,\n        \"maxDistance\": 14000,\n        \"moveBonus\": 0\n      },\n      \"origin\": [\n        481,\n        323\n      ],\n      \"hooks\": {\n        \"create\": \"hooks/create.gml\",\n        \"step\": \"hooks/step.gml\"\n      }\n    }\n  ]\n}\n",
+   "hooks/create.gml": "// Lures and fish touch the hull, not the roof\nmask_index = spr_boat_1;\n\n// Where the catch lies. The game counts the depth from the top of the picture.\ndeposit_start = 202;\ndeposit_stop = -30;\ndeposit_depth = 12 + ((sprite_get_yoffset(sprite_index) - sprite_get_bbox_top(sprite_index)) * 0.5);\n",
+   "hooks/step.gml": "// The game lands fish at the top of the picture. Let them drop to the deck.\nwith (Fish)\n{\n    if (state == 4)\n    {\n        if (onBoat && stuck && stick_target == other.id && y < other.y + -18) stuck = 0;\n    }\n}\n",
+   "design.json": "{\"kind\":\"boat\",\"name\":\"bathtub\",\"text\":\"Small, round and very proud of it.\",\"parts\":{\"hull\":\"bathtub\",\"top\":\"parasol\",\"extra\":\"duck\",\"pattern\":\"stripe\"},\"a\":\"#ff3366\",\"b\":\"#f5f5f7\",\"picture\":null,\"stats\":{\"speed\":7.5,\"room\":8,\"reach\":14000,\"cost\":15000,\"owned\":false}}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "boat",
+   "name": "Sea Biscuit",
+   "text": "Small, round and very proud of it.",
+   "parts": {
+    "hull": "rowboat",
+    "top": "parasol",
+    "extra": "duck",
+    "pattern": "stripe"
+   },
+   "a": "#ff3366",
+   "b": "#f5f5f7",
+   "picture": "data:image/png;base64,AA==",
+   "stats": {
+    "speed": 7,
+    "room": 8,
+    "reach": 14000,
+    "cost": 15000,
+    "owned": false
+   }
+  },
+  "art": {
+   "origin": [
+    600,
+    200
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"boat-sea-biscuit\",\n  \"name\": \"Sea Biscuit\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the boat Sea Biscuit.\",\n  \"boats\": [\n    {\n      \"key\": \"sea-biscuit\",\n      \"name\": \"Sea Biscuit\",\n      \"cost\": 15000,\n      \"card\": \"art/sea-biscuit-card.png\",\n      \"sprite\": \"art/sea-biscuit.png\",\n      \"description\": \"Small, round and very proud of it.\",\n      \"unlocked\": false,\n      \"stats\": {\n        \"maxSpeed\": 7,\n        \"capacity\": 8,\n        \"maxDistance\": 14000,\n        \"moveBonus\": 0\n      },\n      \"origin\": [\n        600,\n        200\n      ],\n      \"hooks\": {\n        \"create\": \"hooks/create.gml\",\n        \"step\": \"hooks/step.gml\"\n      }\n    }\n  ]\n}\n",
+   "hooks/create.gml": "// Lures and fish touch the hull, not the roof\nmask_index = spr_boat_1;\n\n// Where the catch lies. The game counts the depth from the top of the picture.\ndeposit_start = 310;\ndeposit_stop = -30;\ndeposit_depth = 58 + ((sprite_get_yoffset(sprite_index) - sprite_get_bbox_top(sprite_index)) * 0.5);\n",
+   "hooks/step.gml": "// The game lands fish at the top of the picture. Let them drop to the deck.\nwith (Fish)\n{\n    if (state == 4)\n    {\n        if (onBoat && stuck && stick_target == other.id && y < other.y + 28) stuck = 0;\n    }\n}\n",
+   "design.json": "{\"kind\":\"boat\",\"name\":\"Sea Biscuit\",\"text\":\"Small, round and very proud of it.\",\"parts\":{\"hull\":\"rowboat\",\"top\":\"parasol\",\"extra\":\"duck\",\"pattern\":\"stripe\"},\"a\":\"#ff3366\",\"b\":\"#f5f5f7\",\"picture\":\"data:image/png;base64,AA==\",\"stats\":{\"speed\":7,\"room\":8,\"reach\":14000,\"cost\":15000,\"owned\":false}}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "rod",
+   "name": "Candy Caster",
+   "text": "x",
+   "parts": {
+    "shaft": "candy",
+    "reel": "big",
+    "grip": "wrap",
+    "charm": "bell"
+   },
+   "a": "#f5f5f7",
+   "b": "#ff3366",
+   "picture": null,
+   "stats": {
+    "cast": 13,
+    "power": 1,
+    "reel": 11,
+    "depth": 4200,
+    "slots": 6,
+    "cost": 25000,
+    "owned": false
+   }
+  },
+  "art": {
+   "origin": [
+    4,
+    11
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"rod-candy-caster\",\n  \"name\": \"Candy Caster\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the rod Candy Caster.\",\n  \"rods\": [\n    {\n      \"key\": \"candy-caster\",\n      \"name\": \"Candy Caster\",\n      \"cost\": 25000,\n      \"cast_speed\": 13,\n      \"rod_power\": 1,\n      \"rod_power_flat\": 0,\n      \"reel_speed\": 11,\n      \"sinker_distance\": 4200,\n      \"sprite\": \"art/candy-caster.png\",\n      \"origin\": [\n        4,\n        11\n      ],\n      \"upgrade_slots\": 6,\n      \"unlocked\": false\n    }\n  ]\n}\n",
+   "design.json": "{\"kind\":\"rod\",\"name\":\"Candy Caster\",\"text\":\"x\",\"parts\":{\"shaft\":\"candy\",\"reel\":\"big\",\"grip\":\"wrap\",\"charm\":\"bell\"},\"a\":\"#f5f5f7\",\"b\":\"#ff3366\",\"picture\":null,\"stats\":{\"cast\":13,\"power\":1,\"reel\":11,\"depth\":4200,\"slots\":6,\"cost\":25000,\"owned\":false}}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "rod",
+   "name": "Candy Caster",
+   "text": "x",
+   "parts": {
+    "shaft": "candy",
+    "reel": "big",
+    "grip": "wrap",
+    "charm": "bell"
+   },
+   "a": "#f5f5f7",
+   "b": "#ff3366",
+   "picture": null,
+   "stats": {
+    "cast": 13,
+    "power": 1.05,
+    "reel": 11,
+    "depth": 4200,
+    "slots": 6,
+    "cost": 25000,
+    "owned": false
+   }
+  },
+  "art": {
+   "origin": [
+    4,
+    11
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"rod-candy-caster\",\n  \"name\": \"Candy Caster\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the rod Candy Caster.\",\n  \"rods\": [\n    {\n      \"key\": \"candy-caster\",\n      \"name\": \"Candy Caster\",\n      \"cost\": 25000,\n      \"cast_speed\": 13,\n      \"rod_power\": 1.05,\n      \"rod_power_flat\": 0,\n      \"reel_speed\": 11,\n      \"sinker_distance\": 4200,\n      \"sprite\": \"art/candy-caster.png\",\n      \"origin\": [\n        4,\n        11\n      ],\n      \"upgrade_slots\": 6,\n      \"unlocked\": false\n    }\n  ]\n}\n",
+   "design.json": "{\"kind\":\"rod\",\"name\":\"Candy Caster\",\"text\":\"x\",\"parts\":{\"shaft\":\"candy\",\"reel\":\"big\",\"grip\":\"wrap\",\"charm\":\"bell\"},\"a\":\"#f5f5f7\",\"b\":\"#ff3366\",\"picture\":null,\"stats\":{\"cast\":13,\"power\":1.05,\"reel\":11,\"depth\":4200,\"slots\":6,\"cost\":25000,\"owned\":false}}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "rod",
+   "name": "Candy Caster",
+   "text": "x",
+   "parts": {
+    "shaft": "candy",
+    "reel": "big",
+    "grip": "wrap",
+    "charm": "bell"
+   },
+   "a": "#f5f5f7",
+   "b": "#ff3366",
+   "picture": null,
+   "stats": {
+    "cast": 13,
+    "power": 1.35,
+    "reel": 11,
+    "depth": 4200,
+    "slots": 6,
+    "cost": 25000,
+    "owned": false
+   }
+  },
+  "art": {
+   "origin": [
+    4,
+    11
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"rod-candy-caster\",\n  \"name\": \"Candy Caster\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the rod Candy Caster.\",\n  \"rods\": [\n    {\n      \"key\": \"candy-caster\",\n      \"name\": \"Candy Caster\",\n      \"cost\": 25000,\n      \"cast_speed\": 13,\n      \"rod_power\": 1.35,\n      \"rod_power_flat\": 1,\n      \"reel_speed\": 11,\n      \"sinker_distance\": 4200,\n      \"sprite\": \"art/candy-caster.png\",\n      \"origin\": [\n        4,\n        11\n      ],\n      \"upgrade_slots\": 6,\n      \"unlocked\": false\n    }\n  ]\n}\n",
+   "design.json": "{\"kind\":\"rod\",\"name\":\"Candy Caster\",\"text\":\"x\",\"parts\":{\"shaft\":\"candy\",\"reel\":\"big\",\"grip\":\"wrap\",\"charm\":\"bell\"},\"a\":\"#f5f5f7\",\"b\":\"#ff3366\",\"picture\":null,\"stats\":{\"cast\":13,\"power\":1.35,\"reel\":11,\"depth\":4200,\"slots\":6,\"cost\":25000,\"owned\":false}}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "rod",
+   "name": "Candy Caster",
+   "text": "x",
+   "parts": {
+    "shaft": "candy",
+    "reel": "big",
+    "grip": "wrap",
+    "charm": "bell"
+   },
+   "a": "#f5f5f7",
+   "b": "#ff3366",
+   "picture": null,
+   "stats": {
+    "cast": 13,
+    "power": 2.15,
+    "reel": 11,
+    "depth": 4200,
+    "slots": 6,
+    "cost": 25000,
+    "owned": false
+   }
+  },
+  "art": {
+   "origin": [
+    4,
+    11
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"rod-candy-caster\",\n  \"name\": \"Candy Caster\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the rod Candy Caster.\",\n  \"rods\": [\n    {\n      \"key\": \"candy-caster\",\n      \"name\": \"Candy Caster\",\n      \"cost\": 25000,\n      \"cast_speed\": 13,\n      \"rod_power\": 2.15,\n      \"rod_power_flat\": 5,\n      \"reel_speed\": 11,\n      \"sinker_distance\": 4200,\n      \"sprite\": \"art/candy-caster.png\",\n      \"origin\": [\n        4,\n        11\n      ],\n      \"upgrade_slots\": 6,\n      \"unlocked\": false\n    }\n  ]\n}\n",
+   "design.json": "{\"kind\":\"rod\",\"name\":\"Candy Caster\",\"text\":\"x\",\"parts\":{\"shaft\":\"candy\",\"reel\":\"big\",\"grip\":\"wrap\",\"charm\":\"bell\"},\"a\":\"#f5f5f7\",\"b\":\"#ff3366\",\"picture\":null,\"stats\":{\"cast\":13,\"power\":2.15,\"reel\":11,\"depth\":4200,\"slots\":6,\"cost\":25000,\"owned\":false}}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "rod",
+   "name": "Candy Caster",
+   "text": "x",
+   "parts": {
+    "shaft": "candy",
+    "reel": "big",
+    "grip": "wrap",
+    "charm": "bell"
+   },
+   "a": "#f5f5f7",
+   "b": "#ff3366",
+   "picture": null,
+   "stats": {
+    "cast": 13,
+    "power": 3,
+    "reel": 11,
+    "depth": 4200,
+    "slots": 6,
+    "cost": 25000,
+    "owned": false
+   }
+  },
+  "art": {
+   "origin": [
+    4,
+    11
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"rod-candy-caster\",\n  \"name\": \"Candy Caster\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the rod Candy Caster.\",\n  \"rods\": [\n    {\n      \"key\": \"candy-caster\",\n      \"name\": \"Candy Caster\",\n      \"cost\": 25000,\n      \"cast_speed\": 13,\n      \"rod_power\": 3,\n      \"rod_power_flat\": 9,\n      \"reel_speed\": 11,\n      \"sinker_distance\": 4200,\n      \"sprite\": \"art/candy-caster.png\",\n      \"origin\": [\n        4,\n        11\n      ],\n      \"upgrade_slots\": 6,\n      \"unlocked\": false\n    }\n  ]\n}\n",
+   "design.json": "{\"kind\":\"rod\",\"name\":\"Candy Caster\",\"text\":\"x\",\"parts\":{\"shaft\":\"candy\",\"reel\":\"big\",\"grip\":\"wrap\",\"charm\":\"bell\"},\"a\":\"#f5f5f7\",\"b\":\"#ff3366\",\"picture\":null,\"stats\":{\"cast\":13,\"power\":3,\"reel\":11,\"depth\":4200,\"slots\":6,\"cost\":25000,\"owned\":false}}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "rod",
+   "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa💧",
+   "text": "",
+   "parts": {
+    "shaft": "candy",
+    "reel": "big",
+    "grip": "wrap",
+    "charm": "bell"
+   },
+   "a": "#f5f5f7",
+   "b": "#ff3366",
+   "picture": null,
+   "stats": {
+    "cast": 13,
+    "power": 1.8,
+    "reel": 11,
+    "depth": 4200,
+    "slots": 6,
+    "cost": 25000,
+    "owned": false
+   }
+  },
+  "art": {
+   "origin": [
+    4,
+    11
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"rod-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n  \"name\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the rod aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.\",\n  \"rods\": [\n    {\n      \"key\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"name\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n      \"cost\": 25000,\n      \"cast_speed\": 13,\n      \"rod_power\": 1.8,\n      \"rod_power_flat\": 3,\n      \"reel_speed\": 11,\n      \"sinker_distance\": 4200,\n      \"sprite\": \"art/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png\",\n      \"origin\": [\n        4,\n        11\n      ],\n      \"upgrade_slots\": 6,\n      \"unlocked\": false\n    }\n  ]\n}\n",
+   "design.json": "{\"kind\":\"rod\",\"name\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa💧\",\"text\":\"\",\"parts\":{\"shaft\":\"candy\",\"reel\":\"big\",\"grip\":\"wrap\",\"charm\":\"bell\"},\"a\":\"#f5f5f7\",\"b\":\"#ff3366\",\"picture\":null,\"stats\":{\"cast\":13,\"power\":1.8,\"reel\":11,\"depth\":4200,\"slots\":6,\"cost\":25000,\"owned\":false}}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "hat",
+   "name": "Lucky Crown",
+   "text": "Fish pay more for royalty.",
+   "parts": {
+    "shape": "crown",
+    "charm": "star"
+   },
+   "a": "#ffd166",
+   "b": "#ff3366",
+   "picture": null,
+   "stats": {
+    "sell": 1.2,
+    "attract": 1,
+    "boatspeed": 0,
+    "boatroom": 0,
+    "line": 0,
+    "cost": 3000,
+    "drift": 5
+   }
+  },
+  "art": {
+   "origin": [
+    128,
+    140
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"hat-lucky-crown\",\n  \"name\": \"Lucky Crown\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the hat Lucky Crown.\",\n  \"hats\": [\n    {\n      \"key\": \"lucky-crown\",\n      \"name\": \"Lucky Crown\",\n      \"sprite\": \"art/lucky-crown.png\",\n      \"value\": 1000,\n      \"weight\": 5,\n      \"description\": \"Fish pay more for royalty.\",\n      \"origin\": [\n        128,\n        140\n      ],\n      \"hooks\": {\n        \"effect\": \"hooks/effect.gml\"\n      }\n    }\n  ]\n}\n",
+   "hooks/effect.gml": "// What this hat does while the cat wears it\nvalue_scalar[0] = 1.2;\nvalue_scalar[1] = 1.2;\nvalue_scalar[2] = 1.2;\nvalue_scalar[3] = 1.2;\n",
+   "design.json": "{\"kind\":\"hat\",\"name\":\"Lucky Crown\",\"text\":\"Fish pay more for royalty.\",\"parts\":{\"shape\":\"crown\",\"charm\":\"star\"},\"a\":\"#ffd166\",\"b\":\"#ff3366\",\"picture\":null,\"stats\":{\"sell\":1.2,\"attract\":1,\"boatspeed\":0,\"boatroom\":0,\"line\":0,\"cost\":3000,\"drift\":5}}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "hat",
+   "name": "Lucky Crown",
+   "text": "Fish pay more for royalty.",
+   "parts": {
+    "shape": "crown",
+    "charm": "star"
+   },
+   "a": "#ffd166",
+   "b": "#ff3366",
+   "picture": null,
+   "stats": {
+    "sell": 1,
+    "attract": 1,
+    "boatspeed": 0,
+    "boatroom": 0,
+    "line": 0,
+    "cost": 3000,
+    "drift": 0
+   }
+  },
+  "art": {
+   "origin": [
+    1,
+    2
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"hat-lucky-crown\",\n  \"name\": \"Lucky Crown\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the hat Lucky Crown.\",\n  \"hats\": [\n    {\n      \"key\": \"lucky-crown\",\n      \"name\": \"Lucky Crown\",\n      \"sprite\": \"art/lucky-crown.png\",\n      \"value\": 3000,\n      \"weight\": 0,\n      \"description\": \"Fish pay more for royalty.\",\n      \"origin\": [\n        1,\n        2\n      ],\n      \"hooks\": {}\n    }\n  ]\n}\n",
+   "design.json": "{\"kind\":\"hat\",\"name\":\"Lucky Crown\",\"text\":\"Fish pay more for royalty.\",\"parts\":{\"shape\":\"crown\",\"charm\":\"star\"},\"a\":\"#ffd166\",\"b\":\"#ff3366\",\"picture\":null,\"stats\":{\"sell\":1,\"attract\":1,\"boatspeed\":0,\"boatroom\":0,\"line\":0,\"cost\":3000,\"drift\":0}}\n"
+  }
+ },
+ {
+  "design": {
+   "kind": "hat",
+   "name": "Lucky Crown",
+   "text": "Fish pay more for royalty.",
+   "parts": {
+    "shape": "crown",
+    "charm": "star"
+   },
+   "a": "#ffd166",
+   "b": "#ff3366",
+   "picture": null,
+   "stats": {
+    "sell": 1.35,
+    "attract": 2.2,
+    "boatspeed": 1.5,
+    "boatroom": 4,
+    "line": 750,
+    "cost": 750,
+    "drift": 5
+   }
+  },
+  "art": {
+   "origin": [
+    1,
+    2
+   ]
+  },
+  "files": {
+   "jamm-mod.json": "{\n  \"id\": \"hat-lucky-crown\",\n  \"name\": \"Lucky Crown\",\n  \"version\": \"1.0.0\",\n  \"author\": \"JAMM Workshop\",\n  \"description\": \"Adds the hat Lucky Crown.\",\n  \"hats\": [\n    {\n      \"key\": \"lucky-crown\",\n      \"name\": \"Lucky Crown\",\n      \"sprite\": \"art/lucky-crown.png\",\n      \"value\": 250,\n      \"weight\": 5,\n      \"description\": \"Fish pay more for royalty.\",\n      \"origin\": [\n        1,\n        2\n      ],\n      \"hooks\": {\n        \"effect\": \"hooks/effect.gml\"\n      }\n    }\n  ]\n}\n",
+   "hooks/effect.gml": "// What this hat does while the cat wears it\nvalue_scalar[0] = 1.35;\nvalue_scalar[1] = 1.35;\nvalue_scalar[2] = 1.35;\nvalue_scalar[3] = 1.35;\nattract_scalar = 2.2;\nboat_speed_mod = 1.5;\nboat_size_mod = 4;\nsinker_mod = 750;\n",
+   "design.json": "{\"kind\":\"hat\",\"name\":\"Lucky Crown\",\"text\":\"Fish pay more for royalty.\",\"parts\":{\"shape\":\"crown\",\"charm\":\"star\"},\"a\":\"#ffd166\",\"b\":\"#ff3366\",\"picture\":null,\"stats\":{\"sell\":1.35,\"attract\":2.2,\"boatspeed\":1.5,\"boatroom\":4,\"line\":750,\"cost\":750,\"drift\":5}}\n"
+  }
+ }
+]

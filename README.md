@@ -90,6 +90,14 @@ Built-in enhancements provide keyboard shortcuts and an in-game console. Single 
 > [!NOTE]
 > The next autosave (or opening the Esc save menu) keeps console changes in your save file.
 
+## Create your own fish, boats, rods and hats
+
+The **Create** tab builds mods without code: choose parts and colours, set the
+stats, give fish a behavior and press **Add to my mods**. The same editor runs in
+the browser on [varialbe.xyz/jamm](https://varialbe.xyz/jamm/).
+
+![The Create tab](docs/images/create-boat.png)
+
 ## Browse mods
 
 Download mods from the [Litterbox](https://litterbox.fyi) catalog inside the app. Each

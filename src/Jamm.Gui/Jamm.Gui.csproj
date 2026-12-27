@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>cgfmm-gui</AssemblyName>
     <ApplicationIcon>Assets/jamm.ico</ApplicationIcon>
-    <VersionPrefix>0.9.3</VersionPrefix>
+    <VersionPrefix>0.10.0</VersionPrefix>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
@@ -17,6 +17,7 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.23" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <AvaloniaResource Include="Assets/jamm.png" />
+    <InternalsVisibleTo Include="Jamm.Gui.Tests" />
     <Content Include="Assets/ModIcons/*.svg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
