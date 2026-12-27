@@ -207,11 +207,28 @@ public static partial class ModSanitizer
         return false;
     }
 
+    private static readonly Regex EndlessOceanInsideGuardRegex = new(
+        @"\bif\s*\(\s*!\s*jmk_endless_ocean_inside\s*\(\s*\)\s*\)",
+        RegexOptions.CultureInvariant);
+
+    private static readonly Regex EndlessOceanSonarViewGuardRegex = new(
+        @"\bif\s*\(\s*active\s*&&\s*shouldDraw\s*\)\s*(?:\{\s*)?$",
+        RegexOptions.CultureInvariant);
+
+    private static bool IsEndlessOceanGuardedSonarViewWrite(string text, Match viewAssignMatch)
+    {
+        var insideMatch = EndlessOceanInsideGuardRegex.Match(text);
+        if (!insideMatch.Success || IsInsideComment(text, insideMatch.Index))
+            return false;
+        return EndlessOceanSonarViewGuardRegex.IsMatch(text[..viewAssignMatch.Index]);
+    }
+
     private static string RewriteAddedOrMixedSonarGml(
         string text,
         string entryName,
         VanillaSonarCondition sonar,
-        out List<string> descriptions)
+        out List<string> descriptions,
+        bool allowEndlessOceanSonarView = false)
     {
         List<string> notes = [];
         string updated = text;
@@ -231,6 +248,7 @@ public static partial class ModSanitizer
         updated = SonarViewVisibleAssignRegex.Replace(updated, m =>
         {
             if (IsInsideComment(updated, m.Index) || IsZeroOrFalse(m.Groups["rhs"].Value)) return m.Value;
+            if (allowEndlessOceanSonarView && IsEndlessOceanGuardedSonarViewWrite(updated, m)) return m.Value;
             notes.Add("removed forced sonar view_visible[3] assignment");
             return "{}";
         });
@@ -292,7 +310,8 @@ public static partial class ModSanitizer
     private static List<AssetPatch> SanitizeAddedSonarCode(
         IReadOnlyList<AssetPatch> addedCode,
         VanillaSonarCondition sonar,
-        List<SanitizedChange> removed)
+        List<SanitizedChange> removed,
+        bool isEndlessOcean = false)
     {
         List<AssetPatch> result = new(addedCode.Count);
         foreach (var entry in addedCode)
@@ -304,7 +323,8 @@ public static partial class ModSanitizer
             }
 
             string originalText = modCode.Text;
-            string sanitizedText = RewriteAddedOrMixedSonarGml(originalText, entry.Name, sonar, out var notes);
+            bool allowOceanView = isEndlessOcean && entry.Name == "gml_Script_jmk_endless_ocean_sonar_view";
+            string sanitizedText = RewriteAddedOrMixedSonarGml(originalText, entry.Name, sonar, out var notes, allowOceanView);
             if (notes.Count == 0 || sanitizedText == originalText)
             {
                 result.Add(entry);

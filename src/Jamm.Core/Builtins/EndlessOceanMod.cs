@@ -75,6 +75,7 @@ public static class EndlessOceanMod
         compiler.QueueCodeReplace(ground.EventHandlerFor(EventType.Draw, 0u, data), Source("draw_ground"));
 
         var controller = ModObjects.Create(data, Controller, persistent: false);
+        controller.Depth = 0;
         var markerSprite = data.GameObjects.ByName("Buoy")?.Sprite?.Name.Content
             ?? data.GameObjects.ByName("BuoyAbstract")?.Sprite?.Name.Content
             ?? throw new InvalidDataException("Endless Ocean needs the BuoyAbstract marker sprite. Choose a compatible legacy archive.");
@@ -186,7 +187,13 @@ public static class EndlessOceanMod
         const string stepCode = "gml_Object_" + Controller + "_Step_1";
         if (data.Code.ByName(stepCode) is not null)
             generated[stepCode] = recompile[stepCode] = Source("step");
-        PatchSonarEvents(data, null, recompile, generated);
+        if (data.Code.ByName("gml_Script_jmk_endless_ocean_sonar_view") is not null
+            && data.Code.ByName("gml_Script_jmk_endless_ocean_sonar_clear") is not null
+            && data.Scripts.ByName("jmk_endless_ocean_sonar_view") is not null
+            && data.Scripts.ByName("jmk_endless_ocean_sonar_clear") is not null)
+        {
+            PatchSonarEvents(data, null, recompile, generated);
+        }
         decisions.Add(Describe(edge));
     }
 
@@ -237,6 +244,7 @@ public static class EndlessOceanMod
     }
 
     private static string Marker(string spriteName) => $$"""
+        if (view_current != 0) exit;
         if (!instance_exists({{Controller}})) exit;
         var marker_sprite = asset_get_index("{{spriteName}}");
         if (marker_sprite < 0) exit;

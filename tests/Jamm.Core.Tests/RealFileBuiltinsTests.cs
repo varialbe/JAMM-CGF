@@ -1,5 +1,7 @@
+using System.IO.Compression;
 using System.Text.RegularExpressions;
 using Jamm.Core.Building;
+using Jamm.Core.Management;
 using Jamm.Core.ModKit;
 using Jamm.Core.Patching;
 using Jamm.ModMaker;
@@ -82,6 +84,84 @@ public sealed class RealFileBuiltinsTests
             AssertCrossModInstanceVariableContracts(exampleArchives, composed.Data);
             AssertNoConflictingGlobalVariableIds(composed.Data);
             Assert.Equal(originalHash, BuildFiles.Hash(basePath));
+        }
+        finally
+        {
+            Directory.Delete(tempPath, recursive: true);
+            Assert.Equal(originalHash, BuildFiles.Hash(basePath));
+        }
+    }
+
+    [RealFileBuiltinsFact]
+    public void EndlessOceanRecipeZipThroughLibraryAndProfileBuildKeepsSonarView()
+    {
+        string basePath = Environment.GetEnvironmentVariable("JAMM_REAL_BUILTINS_BASE")!;
+        string root = FindRepositoryRoot();
+        string tempPath = Path.Combine(Path.GetTempPath(), "jamm-real-ocean-lib-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempPath);
+        string originalHash = BuildFiles.Hash(basePath);
+        try
+        {
+            string recipeDir = Path.Combine(root, "examples", "modkit", "endless-ocean");
+            string recipeZip = Path.Combine(tempPath, "endless-ocean.zip");
+            using (var zip = ZipFile.Open(recipeZip, ZipArchiveMode.Create))
+            {
+                foreach (string file in Directory.EnumerateFiles(recipeDir, "*", SearchOption.AllDirectories))
+                {
+                    string entryName = Path.GetRelativePath(recipeDir, file).Replace('\\', '/');
+                    zip.CreateEntryFromFile(file, entryName);
+                }
+            }
+
+            var store = new ManagerStore(Path.Combine(tempPath, "store"));
+            store.Set("base", basePath);
+            var library = new ModLibrary(store);
+            var profiles = new ProfileLibrary(store);
+            var operations = new ManagerOperations(store);
+
+            var oceanMod = library.Add(recipeZip).Mod;
+            Assert.Equal(0, library.SanitizerReport(oceanMod).RemovedGameplayCount);
+            string patchedSonarView = library.Patch(oceanMod).Changes["code"].Added
+                .Single(c => c.Name == "gml_Script_jmk_endless_ocean_sonar_view").ModCode!.Text;
+            Assert.Contains("view_visible[3] = true", patchedSonarView);
+
+            // Solo profile build through ManagerOperations.Build
+            profiles.Create("ocean-solo", [oceanMod.Id]);
+            string soloOut = Path.Combine(tempPath, "ocean-solo.win");
+            Assert.NotNull(operations.Build("ocean-solo", soloOut, noRepack: true).Verification);
+            AssertEndlessOceanBuild(soloOut);
+
+            // Combined profile build with another mod (Console + Smooth + Submarine)
+            string consolePath = Path.Combine(tempPath, "console.win");
+            GenerateBuiltin("console", basePath, consolePath);
+            var consoleMod = library.Add(consolePath, "Console").Mod;
+
+            string smoothPath = Path.Combine(tempPath, "smooth.win");
+            GenerateBuiltin("smooth", basePath, smoothPath);
+            var smoothMod = library.Add(smoothPath, "Smooth").Mod;
+
+            string subPath = Path.Combine(tempPath, "submarine.win");
+            ModKitBuilder.Build(Path.Combine(root, "examples", "modkit", "submarine"), basePath, subPath, noRepack: true);
+            var subMod = library.Add(subPath, "Submarine").Mod;
+
+            profiles.Create("ocean-with-mods", [smoothMod.Id, consoleMod.Id, subMod.Id, oceanMod.Id]);
+            string combinedOut = Path.Combine(tempPath, "ocean-with-mods.win");
+            Assert.NotNull(operations.Build("ocean-with-mods", combinedOut, noRepack: true).Verification);
+            AssertEndlessOceanBuild(combinedOut);
+
+            static void AssertEndlessOceanBuild(string archivePath)
+            {
+                using var built = GameFileLoader.Load(archivePath);
+                string sonarView = PatchBuilder.ReadCode(built, "gml_Script_jmk_endless_ocean_sonar_view").Text;
+                Assert.Contains("view_visible[3] = true", sonarView);
+                Assert.Contains("jmk_ocean_sonar_deep", sonarView);
+                Assert.Single(Regex.Matches(PatchBuilder.ReadCode(built, "gml_Object_SonarPanel_Step_0").Text,
+                    "jmk_endless_ocean_sonar_view\\(\\);").Cast<Match>());
+                Assert.Single(Regex.Matches(PatchBuilder.ReadCode(built, "gml_Object_SonarPanel_Draw_0").Text,
+                    "jmk_endless_ocean_sonar_clear\\(\\)").Cast<Match>());
+                Assert.Equal(0, built.Data.GameObjects.ByName(EndlessOceanMod.Controller)!.Depth);
+                Assert.Contains("view_current != 0", PatchBuilder.ReadCode(built, "gml_Object_obj_jmk_endless_ocean_Draw_0").Text);
+            }
         }
         finally
         {

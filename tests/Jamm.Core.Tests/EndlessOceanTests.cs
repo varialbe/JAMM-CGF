@@ -134,6 +134,11 @@ public sealed class EndlessOceanTests
         ModObjects.Create(data, EndlessOceanMod.Controller, persistent: false);
         UndertaleCode.CreateEmptyEntry(data, settings);
         UndertaleCode.CreateEmptyEntry(data, step);
+        foreach (string scriptName in new[] { "jmk_endless_ocean_sonar_view", "jmk_endless_ocean_sonar_clear" })
+        {
+            var sc = UndertaleCode.CreateEmptyEntry(data, "gml_Script_" + scriptName);
+            data.Scripts.Add(new UndertaleScript { Name = data.Strings.MakeString(scriptName), Code = sc });
+        }
         Dictionary<string, string> recompile = new() { [settings] = "ocean_end = 1100000;" };
         Dictionary<string, string> generated = new();
         List<string> decisions = [];
@@ -167,6 +172,46 @@ public sealed class EndlessOceanTests
         width = world.Width;
         EndlessOceanMod.RefreshMergedLayout(data, recompile, generated, decisions);
         Assert.Equal(width, world.Width);
+    }
+
+    [Fact]
+    public void RefreshMergedLayoutOnLegacy02xArchiveSkipsMissingSonarHooksAndCompiles()
+    {
+        using var data = UndertaleData.CreateNew();
+        data.GeneralInfo.Major = 1;
+        data.GeneralInfo.Minor = 0;
+        data.GeneralInfo.Release = 0;
+        data.GeneralInfo.Build = 1773;
+        data.GeneralInfo.BytecodeVersion = 16;
+
+        const string settings = "gml_Script_jmk_endless_ocean_setup";
+        const string step = "gml_Object_obj_jmk_endless_ocean_Step_1";
+        var world = new UndertaleRoom { Name = data.Strings.MakeString("NewWorld"), Width = 100000, Height = 13000 };
+        data.Rooms.Add(world);
+        ModObjects.Create(data, EndlessOceanMod.Controller, persistent: false);
+        UndertaleCode.CreateEmptyEntry(data, settings);
+        UndertaleCode.CreateEmptyEntry(data, step);
+        foreach (string name in new[] { "Boat7", "Camera", "Rod", "SaveManager" })
+            ModObjects.Create(data, name, persistent: false);
+        foreach (string scriptName in new[] { "jamm_chunk_stream", "jmk_endless_ocean_load", "jmk_endless_ocean_release", "jmk_endless_ocean_dispose" })
+        {
+            var sc = UndertaleCode.CreateEmptyEntry(data, "gml_Script_" + scriptName);
+            data.Scripts.Add(new UndertaleScript { Name = data.Strings.MakeString(scriptName), Code = sc });
+        }
+        Dictionary<string, string> recompile = new() { [settings] = "ocean_end = 1100000;" };
+        Dictionary<string, string> generated = new();
+        List<string> decisions = [];
+        AddSonarPatchFixtures(data, recompile);
+
+        EndlessOceanMod.RefreshMergedLayout(data, recompile, generated, decisions);
+
+        Assert.DoesNotContain("jmk_endless_ocean_sonar_view", recompile["gml_Object_SonarPanel_Step_0"]);
+        Assert.DoesNotContain("jmk_endless_ocean_sonar_clear", recompile["gml_Object_SonarPanel_Draw_0"]);
+
+        var compiler = new CompileGroup(data);
+        foreach (var (name, gml) in recompile)
+            compiler.QueueCodeReplace(data.Code.ByName(name)!, gml);
+        ModObjects.Compile(compiler);
     }
 
     [Fact]
@@ -488,6 +533,11 @@ public sealed class EndlessOceanTests
 
             string compiledSonar = ModObjects.Decompile(data, data.Code.ByName("gml_Script_jamm_fish_sonar_init")!);
             Assert.DoesNotMatch(@"\b(132|135|225|238|242|334|424|429|430)\b", compiledSonar);
+
+            var controllerObj = data.GameObjects.ByName(EndlessOceanMod.Controller)!;
+            Assert.Equal(0, controllerObj.Depth);
+            string compiledMarker = ModObjects.Decompile(data, data.Code.ByName("gml_Object_obj_jmk_endless_ocean_Draw_0")!);
+            Assert.Contains("view_current != 0", compiledMarker);
 
             string compiledLabel = ModObjects.Decompile(data, data.Code.ByName("gml_Object_obj_jmk_endless_ocean_Draw_64")!);
             Assert.Contains("fnt_babyVerySmall", compiledLabel);
