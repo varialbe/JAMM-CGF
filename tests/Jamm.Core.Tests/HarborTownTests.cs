@@ -615,6 +615,92 @@ public sealed class HarborTownTests
     }
 
     [Fact]
+    public void OldPrebuiltEndlessOceanLoadScriptCompilesWithGuardedBiteSnippet()
+    {
+        using var data = CreateSyntheticHarborData(placeHarborInNewWorld: true);
+        data.GameObjects.Add(new UndertaleGameObject { Name = data.Strings.MakeString("Collidable") });
+        foreach (string scriptName in new[]
+        {
+            "jmk_endless_ocean_layout",
+            "jmk_endless_ocean_ground",
+            "jmk_endless_ocean_scenery",
+            "jmk_endless_ocean_sonar",
+            "get_index_for_name",
+            "fish_object_to_name",
+            "jmk_endless_ocean_load"
+        })
+        {
+            var code = UndertaleCode.CreateEmptyEntry(data, $"gml_Script_{scriptName}");
+            data.Scripts.Add(new UndertaleScript { Name = data.Strings.MakeString(scriptName), Code = code });
+        }
+
+        // Exact jmk_endless_ocean_load.gml from commit 7acc4a1 (before base_lunge_mod was initialized at spawn).
+        const string oldOceanLoad = """
+            var chunk = argument0;
+            var owned = argument1;
+            var left = ocean_start + chunk * 2048;
+            var layout = jmk_endless_ocean_layout(ocean_seed, chunk, ocean_anchor_y, room_height, ocean_content_chunk);
+            var biome = layout[5];
+
+            for (var i = 0; i < 4; i += 1)
+            {
+                jmk_endless_ocean_ground(owned, left + i * 512, layout[i], layout[i + 1]);
+            }
+            if (chunk < ocean_content_chunk) exit;
+            jmk_endless_ocean_scenery(chunk, owned, left, biome, layout[6]);
+
+            var catalog_find = asset_get_index("jamm_catalog_find");
+            for (var i = 7; i < 19; i += 4)
+            {
+                var sx = left + layout[i];
+                var sy = layout[i + 1];
+                // Check the fish's spawn envelope against actual live collision masks.
+                if (collision_rectangle(sx - 260, sy - 260, sx + 260, sy + 260, Collidable, true, false) == noone)
+                {
+                    var species = layout[i + 2];
+                    var swimmer = instance_create(sx, sy, species);
+                    // SonarPanel normally initializes these fields in its Begin Step. A fish streamed after
+                    // that event can reach Draw before the panel's next pass (notably on Smooth render frames).
+                    jmk_endless_ocean_sonar(swimmer);
+                    swimmer.jmk_endless_ocean_fish = true;
+                    swimmer.path_position = layout[i + 3];
+                    if (catalog_find >= 0 && script_exists(catalog_find))
+                        swimmer.catalog_index = script_execute(catalog_find, species);
+                    else
+                        swimmer.catalog_index = get_index_for_name(fish_object_to_name(species));
+                    ds_list_add(owned, swimmer);
+                }
+            }
+            """;
+
+        var baseline = new Dictionary<string, CodeText>(StringComparer.Ordinal)
+        {
+            ["gml_Object_Rod_Other_10"] = Ct("var r = 0;"),
+            ["gml_Script_fish_appraise"] = Ct("value = BASE_VALUE;"),
+            ["gml_Object_Analytics_Other_11"] = Ct("var a = 0;"),
+            ["gml_Script_jmk_endless_ocean_load"] = Ct(oldOceanLoad)
+        };
+        var recompile = new Dictionary<string, string>(StringComparer.Ordinal);
+        var generated = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        HarborRuntime.ApplyResearch(data, baseline, recompile, generated);
+
+        string patched = recompile["gml_Script_jmk_endless_ocean_load"];
+        Assert.Single(Regex.Matches(patched, @"\bvar jmk_harbor_bite\b"));
+        Assert.Contains("if (variable_instance_exists(swimmer, \"base_lunge_mod\"))", patched);
+        Assert.True(patched.IndexOf("jmk_endless_ocean_sonar(swimmer);", StringComparison.Ordinal)
+            < patched.IndexOf("jmk_harbor_bite", StringComparison.Ordinal));
+        Assert.True(patched.IndexOf("jmk_harbor_bite", StringComparison.Ordinal)
+            < patched.IndexOf("swimmer.jmk_endless_ocean_fish = true;", StringComparison.Ordinal));
+
+        var compiler = new CompileGroup(data);
+        compiler.QueueCodeReplace(data.Scripts.ByName("jmk_endless_ocean_load")!.Code, patched);
+        ModObjects.Compile(compiler);
+
+        static CodeText Ct(string text) => new(text, "gml", 0, 0, null, []);
+    }
+
+    [Fact]
     public void ResearchBehaviorHandlesHatRecomputeRespawnSecondCatchLevelZeroNoOpAndAnalyticsLureLuck()
     {
         // Execute the exact formulas used by Rod_Other_10, fish_appraise, Analytics_Other_11, and step.gml.

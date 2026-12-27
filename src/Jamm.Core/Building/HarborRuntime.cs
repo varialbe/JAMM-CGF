@@ -186,7 +186,11 @@ internal static class HarborRuntime
             if (instance_exists({{Controller}}) && {{Controller}}.harbor_ready)
             {
                 var jmk_harbor_bite = {{ResearchScript}}({{Controller}}.harbor_level[3], 1);
-                if (jmk_harbor_bite > 0) {{target}}.base_lunge_mod *= (1 + jmk_harbor_bite);
+                if (jmk_harbor_bite > 0)
+                {
+                    if (variable_instance_exists({{target}}, "base_lunge_mod"))
+                        {{target}}.base_lunge_mod *= (1 + jmk_harbor_bite);
+                }
             }
             """;
     }
