@@ -182,10 +182,9 @@ public sealed class HeadlessTests
         vm.Conflicts.Add(new("INFO", "sprites/example_marker", "identical", "Example Mod B, Example Mod C", "Both mods make the same change. Keep it once.", "Neutral demonstration only.", [], null));
         var window = new MainWindow(false) { DataContext = vm, Height = 920 };
         window.Show();
-        window.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
         Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
         using (var bitmap = window.CaptureRenderedFrame()!) bitmap.Save(Path.Combine(output, "gui-hero.png"));
-        window.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+        vm.AdvancedMode = true;
         Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
         using (var bitmap = window.CaptureRenderedFrame()!) bitmap.Save(Path.Combine(output, "gui-conflicts.png"));
         window.Close();

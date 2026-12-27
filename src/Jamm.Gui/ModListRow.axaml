@@ -1,24 +1,24 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Jamm.Gui.ModListRow" KeyboardNavigation.TabNavigation="Continue">
-  <Border Margin="{Binding ProfileIndent}" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+  <Border Margin="{Binding ProfileIndent}" Classes="inner">
     <StackPanel>
       <Grid MinHeight="48">
-        <Button x:Name="HeaderButton" Background="Transparent" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="12,8,76,8" Click="HeaderClick" KeyDown="HeaderKeyDown" AutomationProperties.Name="{Binding Name}">
+        <Button x:Name="HeaderButton" Classes="row" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="12,8,76,8" Click="HeaderClick" KeyDown="HeaderKeyDown" AutomationProperties.Name="{Binding Name}">
           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <StackPanel VerticalAlignment="Center">
               <WrapPanel Orientation="Horizontal">
-                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="0,0,6,0"/>
-                <Border Background="#23415A" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" IsVisible="{Binding HasCatalogCompatibility}">
-                  <TextBlock Text="{Binding CatalogCompatibility}" FontSize="10" FontWeight="Bold" Foreground="#B7DAF2"/>
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,6,0"/>
+                <Border Background="#1D5A9C" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" IsVisible="{Binding HasCatalogCompatibility}">
+                  <TextBlock Text="{Binding CatalogCompatibility}" FontSize="10" FontWeight="Bold" Foreground="#E2F0FF"/>
                 </Border>
-                <Border Background="#1E3A8A" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" IsVisible="{Binding IsModKit}">
-                  <TextBlock Text="ModKit" FontSize="10" FontWeight="Bold" Foreground="#93C5FD"/>
+                <Border Background="#1D5A9C" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" IsVisible="{Binding IsModKit}">
+                  <TextBlock Text="ModKit" FontSize="10" FontWeight="Bold" Foreground="#E2F0FF"/>
                 </Border>
-                <Border Background="#704214" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" IsVisible="{Binding NeedsCatalogLink}">
-                  <TextBlock Text="Not linked" FontSize="10" FontWeight="Bold" Foreground="#FCD34D"/>
+                <Border Background="#6B3A12" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" IsVisible="{Binding NeedsCatalogLink}">
+                  <TextBlock Text="Not linked" FontSize="10" FontWeight="Bold" Foreground="#FFD98A"/>
                 </Border>
               </WrapPanel>
               <TextBlock Text="{Binding RoleLine}" IsVisible="{Binding ShowRole}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
-              <TextBlock Text="● pending" Foreground="#D6A500" FontSize="12" IsVisible="{Binding IsPending}"/>
+              <TextBlock Text="● pending" Foreground="#FFC94D" FontSize="12" IsVisible="{Binding IsPending}"/>
             </StackPanel>
             <TextBlock Grid.Column="1" x:Name="Chevron" Text="⌄" VerticalAlignment="Center"/>
           </Grid>
@@ -33,11 +33,11 @@
       </StackPanel>
       <StackPanel x:Name="Details" IsVisible="False" Spacing="6" Margin="12,6,12,12">
         <Grid ColumnDefinitions="36,*" ColumnSpacing="8">
-          <Border Width="36" Height="36" CornerRadius="6" Background="#516579"><Grid><TextBlock Text="◈" Foreground="White" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/><Image Source="{Binding Icon}" Stretch="UniformToFill"/></Grid></Border>
+          <Border Width="36" Height="36" CornerRadius="10" ClipToBounds="True" Background="#1D5A9C"><Grid><TextBlock Text="◈" Foreground="White" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/><Image Source="{Binding Icon}" Stretch="UniformToFill"/></Grid></Border>
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
             <WrapPanel Orientation="Horizontal">
-              <Border Background="#1E3A8A" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" Margin="0,0,6,0" IsVisible="{Binding IsModKit}">
-                <TextBlock Text="ModKit" FontSize="10" FontWeight="Bold" Foreground="#93C5FD"/>
+              <Border Background="#1D5A9C" CornerRadius="4" Padding="5,1" VerticalAlignment="Center" Margin="0,0,6,0" IsVisible="{Binding IsModKit}">
+                <TextBlock Text="ModKit" FontSize="10" FontWeight="Bold" Foreground="#E2F0FF"/>
               </Border>
               <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,6,0"/>
               <TextBlock Text="{Binding ModKitVersionLine}" Classes="muted" IsVisible="{Binding IsModKit}" VerticalAlignment="Center"/>

@@ -21,7 +21,7 @@ public sealed record DetectedGame(string Archive, bool Usable, string Reason)
     /// <summary>Accessible classification label.</summary>
     public string Display => (Suitability == GameSuitability.SupportedOriginal ? "✓ " : Usable ? "? " : "✗ ") + Archive;
     /// <summary>Classification color for the setup results.</summary>
-    public string Color => Suitability == GameSuitability.SupportedOriginal ? "#16803C" : Usable ? "#A66B00" : "#DC2626";
+    public string Color => Suitability == GameSuitability.SupportedOriginal ? "#5BE08A" : Usable ? "#FFC94D" : "#FF8A94";
 }
 
 /// <summary>Finds Steam libraries and downloaded legacy depots on supported desktop layouts.</summary>

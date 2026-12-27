@@ -131,6 +131,7 @@ public sealed partial class MainWindow : Window
             if (errorModel is not null) errorModel.Error += ShowError;
         };
         Closed += (_, _) => { if (errorModel is not null) errorModel.Error -= ShowError; };
+        SizeChanged += (_, e) => Classes.Set("low", e.NewSize.Height < 740);
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, (_, e) => { e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None; e.Handled = true; });
         AddHandler(DragDrop.DropEvent, async (_, e) =>

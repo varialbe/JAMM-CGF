@@ -1,25 +1,85 @@
-<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Jamm.Gui.App" RequestedThemeVariant="Default">
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Jamm.Gui.App" RequestedThemeVariant="Dark">
+  <!-- One look on every system: the sunset, sea and pink of varialbe.xyz/jamm. -->
   <Application.Resources>
-    <SolidColorBrush x:Key="ToggleSwitchFillOn">#34C759</SolidColorBrush>
-    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver">#2DB64F</SolidColorBrush>
-    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed">#269C43</SolidColorBrush>
-    <SolidColorBrush x:Key="ToggleSwitchFillOff">#8E8E93</SolidColorBrush>
-    <SolidColorBrush x:Key="ToggleSwitchFillOffPointerOver">#7E7E83</SolidColorBrush>
-    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn">White</SolidColorBrush>
-    <SolidColorBrush x:Key="ToggleSwitchKnobFillOff">White</SolidColorBrush>
+    <LinearGradientBrush x:Key="SkyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#B01043"/><GradientStop Offset="0.55" Color="#D81E56"/><GradientStop Offset="0.8" Color="#F2495C"/><GradientStop Offset="1" Color="#FF9A72"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="SeaBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Offset="0" Color="#17508C"/><GradientStop Offset="0.22" Color="#10386C"/><GradientStop Offset="0.6" Color="#0A2348"/><GradientStop Offset="1" Color="#071A38"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="JamBrush" Color="#E8265F"/>
+    <SolidColorBrush x:Key="JamHoverBrush" Color="#D11D52"/>
+    <SolidColorBrush x:Key="JamPressedBrush" Color="#B31545"/>
+    <SolidColorBrush x:Key="JamTextBrush" Color="#FF9DB6"/>
+    <SolidColorBrush x:Key="CardBrush" Color="#7A040D22"/>
+    <SolidColorBrush x:Key="RowBrush" Color="#14FFFFFF"/>
+    <SolidColorBrush x:Key="PanelBrush" Color="#0B2850"/>
+    <SolidColorBrush x:Key="GlassBrush" Color="#8C1C0A12"/>
+    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#FF3366"/>
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="#F0265A"/>
+    <SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="#D11D52"/>
+    <SolidColorBrush x:Key="ToggleSwitchFillOff" Color="#6B84A8"/>
+    <SolidColorBrush x:Key="ToggleSwitchFillOffPointerOver" Color="#7D96B9"/>
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="White"/>
+    <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="White"/>
   </Application.Resources>
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Light" Accent="#D81E56"/>
-        <ColorPaletteResources x:Key="Dark" Accent="#E0245A"/>
+        <ColorPaletteResources x:Key="Light" Accent="#E8265F"/>
+        <ColorPaletteResources x:Key="Dark" Accent="#E8265F" RegionColor="#0A2348" AltHigh="#0A2348" AltMediumHigh="#0A2348" AltMedium="#0A2348" AltMediumLow="#0A2348" AltLow="#0A2348"
+                               ChromeLow="#0B2850" ChromeMediumLow="#0F3160" ChromeMedium="#143A6E" ChromeHigh="#6B84A8" ListLow="#1F4478" ListMedium="#2A548E"/>
       </FluentTheme.Palettes>
     </FluentTheme>
     <Style Selector="ToggleSwitch /template/ Ellipse#SwitchKnobOn"><Setter Property="Width" Value="16"/><Setter Property="Height" Value="16"/></Style>
     <Style Selector="ToggleSwitch /template/ Ellipse#SwitchKnobOff"><Setter Property="Width" Value="16"/><Setter Property="Height" Value="16"/></Style>
-    <Style Selector="Button"><Setter Property="CornerRadius" Value="6"/><Setter Property="Padding" Value="14,8"/></Style>
-    <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
-    <Style Selector="TextBlock.muted"><Setter Property="Opacity" Value="0.7"/></Style>
-    <Style Selector="Border.card"><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="18"/><Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"/></Style>
+
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="17"/><Setter Property="Padding" Value="16,8"/><Setter Property="FontWeight" Value="Medium"/><Setter Property="Background" Value="#24FFFFFF"/>
+      <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#3DFFFFFF"/></Style>
+      <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#1AFFFFFF"/></Style>
+      <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#12FFFFFF"/><Setter Property="Foreground" Value="#8CFFFFFF"/></Style>
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="{StaticResource JamBrush}"/><Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="Bold"/>
+      <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{StaticResource JamHoverBrush}"/><Setter Property="Foreground" Value="White"/></Style>
+      <Style Selector="^:pressed /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{StaticResource JamPressedBrush}"/><Setter Property="Foreground" Value="White"/></Style>
+      <Style Selector="^:disabled /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#40E8265F"/><Setter Property="Foreground" Value="#99FFFFFF"/></Style>
+    </Style>
+    <Style Selector="Button.play"><Setter Property="FontSize" Value="17"/><Setter Property="Padding" Value="30,10"/><Setter Property="CornerRadius" Value="22"/></Style>
+    <Style Selector="Button.row">
+      <Setter Property="Background" Value="Transparent"/><Setter Property="CornerRadius" Value="14"/><Setter Property="FontWeight" Value="Normal"/>
+      <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#14FFFFFF"/></Style>
+    </Style>
+
+    <Style Selector="TabItem">
+      <Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="MinHeight" Value="36"/><Setter Property="Padding" Value="18,0"/><Setter Property="Margin" Value="0,0,6,6"/><Setter Property="CornerRadius" Value="18"/><Setter Property="Foreground" Value="White"/>
+      <Style Selector="^ /template/ Border#PART_LayoutRoot"><Setter Property="Background" Value="#24FFFFFF"/><Setter Property="TextElement.Foreground" Value="White"/></Style>
+      <Style Selector="^:pointerover /template/ Border#PART_LayoutRoot"><Setter Property="Background" Value="#3DFFFFFF"/></Style>
+      <Style Selector="^:selected /template/ Border#PART_LayoutRoot"><Setter Property="Background" Value="White"/><Setter Property="TextElement.Foreground" Value="#1C0A12"/></Style>
+      <Style Selector="^ /template/ Border#PART_SelectedPipe"><Setter Property="Opacity" Value="0"/></Style>
+    </Style>
+    <Style Selector="TabControl"><Setter Property="Padding" Value="0"/></Style>
+    <Style Selector="TextBox, ComboBox, NumericUpDown"><Setter Property="CornerRadius" Value="12"/></Style>
+    <Style Selector="ListBox"><Setter Property="Background" Value="Transparent"/></Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="CornerRadius" Value="14"/>
+      <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#38FFFFFF"/></Style>
+      <Style Selector="^:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#42FFFFFF"/></Style>
+    </Style>
+    <Style Selector="ListBox.cards > ListBoxItem"><Setter Property="Margin" Value="0,0,0,8"/><Setter Property="Background" Value="{StaticResource RowBrush}"/></Style>
+    <Style Selector="ListBox.modRows > ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
+    <Style Selector="ListBox.modRows > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#1FFFFFFF"/></Style>
+    <Style Selector="ListBox.modRows > ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="#1FFFFFFF"/></Style>
+    <Style Selector="Expander"><Setter Property="CornerRadius" Value="14"/></Style>
+    <Style Selector="FlyoutPresenter"><Setter Property="CornerRadius" Value="16"/><Setter Property="Padding" Value="16"/></Style>
+
+    <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="22"/><Setter Property="FontWeight" Value="Bold"/></Style>
+    <Style Selector="TextBlock.muted"><Setter Property="Opacity" Value="0.8"/></Style>
+    <!-- Low windows keep the room for the mod list. -->
+    <Style Selector="Window.low TextBlock.hint, Window.low StackPanel.hint"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="Border.card"><Setter Property="CornerRadius" Value="18"/><Setter Property="Padding" Value="18"/><Setter Property="Background" Value="{StaticResource CardBrush}"/></Style>
+    <Style Selector="Border.inner"><Setter Property="Background" Value="{StaticResource RowBrush}"/><Setter Property="CornerRadius" Value="14"/></Style>
+    <Style Selector="Border.glass"><Setter Property="Background" Value="{StaticResource GlassBrush}"/></Style>
   </Application.Styles>
 </Application>

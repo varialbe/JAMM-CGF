@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Jamm.Gui.SkyArt" IsHitTestVisible="False" Focusable="False" AutomationProperties.AccessibilityView="Raw">
+  <!-- Sunset, sun, the fishing cat and the water line. Decoration only. -->
+  <Panel Background="{StaticResource SkyBrush}" ClipToBounds="True">
+    <Ellipse x:Name="Sun" Width="170" Height="170" Fill="#FFC48A" Opacity="0.55" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="330,0,0,-70"/>
+    <Path Data="M0 20Q75 0 150 20T300 20 450 20 600 20 750 20 900 20 1050 20 1200 20V40H0z" Fill="#3A77B5" Stretch="Fill" Height="26" VerticalAlignment="Bottom" Margin="-90,0,-20,0"/>
+    <Viewbox x:Name="Boat" Height="98" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="318,0,0,2">
+      <Canvas Width="520" Height="330">
+        <Path Data="M300 214Q392 150 506 44" Stroke="#1C0A12" StrokeThickness="6" StrokeLineCap="Round"/>
+        <Path Data="M506 44V318" Stroke="#CCFFFFFF" StrokeThickness="2.5"/>
+        <Path Data="M118 262c-6-52 16-86 72-86s80 34 74 86z" Fill="White"/>
+        <Path Data="M126 250c-36 2-56-18-48-46 5-17-4-26-14-27" Stroke="White" StrokeThickness="17" StrokeLineCap="Round"/>
+        <Canvas RenderTransformOrigin="0,0" RenderTransform="matrix(1.62,0,0,1.62,88,14)">
+          <Path Data="M22 17c0-5.500 6-8 10-4.300L48.500 28q15.500-4 31 0L96 12.700c4-3.700 10-1.200 10 4.300v43c0 24.500-18 41-42 41S22 84.500 22 60z" Fill="White"/>
+          <Ellipse Canvas.Left="44.5" Canvas.Top="47.5" Width="11" Height="15" Fill="#1C0A12"/><Ellipse Canvas.Left="80.5" Canvas.Top="47.5" Width="11" Height="15" Fill="#1C0A12"/>
+          <Path Data="M62.500 66h11c1.800 0 2.500 1.800 1.400 3l-5.300 5.200c-.9.9-2.300.9-3.200 0L61.100 69c-1.100-1.200-.4-3 1.400-3z" Fill="#1C0A12"/>
+          <Path Data="M59 78q4.500 4 9 0 4.500 4 9 0" Stroke="#1C0A12" StrokeThickness="3" StrokeLineCap="Round"/>
+        </Canvas>
+        <Path Data="M246 208q26 24 60 4" Stroke="White" StrokeThickness="21" StrokeLineCap="Round"/>
+        <Path Data="M34 236h360c12 0 18 9 13 20-15 35-44 62-86 62H112c-42 0-72-27-90-62-6-11 0-20 12-20z" Fill="#1C0A12"/>
+        <Path Data="M38 262h354l-9 15H47z" Fill="#FF3366"/>
+      </Canvas>
+    </Viewbox>
+    <Path Data="M0 20Q75 0 150 20T300 20 450 20 600 20 750 20 900 20 1050 20 1200 20V40H0z" Fill="#17508C" Stretch="Fill" Height="18" VerticalAlignment="Bottom" Margin="0,0,-60,-1"/>
+  </Panel>
+</UserControl>

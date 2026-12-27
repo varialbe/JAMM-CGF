@@ -82,7 +82,7 @@ public sealed class AddModDialog : Window
         {
             CornerRadius = new CornerRadius(6),
             BorderThickness = new Thickness(1),
-            BorderBrush = Application.Current?.FindResource("SystemControlForegroundBaseLowBrush") as IBrush,
+            Background = Application.Current?.FindResource("RowBrush") as IBrush,
             Padding = new Thickness(12, 10),
             Margin = new Thickness(0, 4, 0, 0)
         };

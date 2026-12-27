@@ -38,7 +38,7 @@ public sealed partial class BrowseViewModel
         foreach (var row in all)
         {
             row.Adds = "Content summary unavailable. Select to check.";
-            row.CompatibilityIcon = "?"; row.CompatibilityColor = "#D6A500";
+            row.CompatibilityIcon = "?"; row.CompatibilityColor = "#FFC94D";
             row.CompatibilityLabel = "Unknown";
             row.CompatibilityReason = index is null
                 ? "Unsure: no current shared compatibility export is available for this game base. Select this mod to check its download locally."
@@ -69,7 +69,7 @@ public sealed partial class BrowseViewModel
                 var verdict = FirstPartyCompatibilityEvaluator.Evaluate(row.Mod, hash, activeFirstParty);
                 row.CompatibilityIcon = verdict.Status == "Compatible" ? "✓" : verdict.Status == "Incompatible" ? "✕" : "!";
                 row.CompatibilityLabel = verdict.Status;
-                row.CompatibilityColor = verdict.Status == "Compatible" ? "#259D50" : verdict.Status == "Incompatible" ? "#D74040" : "#D6A500";
+                row.CompatibilityColor = verdict.Status == "Compatible" ? "#5BE08A" : verdict.Status == "Incompatible" ? "#FF8A94" : "#FFC94D";
                 row.CompatibilityReason = verdict.Status + ": " + verdict.Reason;
             }
             if (local.Length == 1 && !row.HasSanitizedInfo && owner.Mods.FirstOrDefault(m => m.Id == local[0].Id) is { HasSanitizedInfo: true } localRow)

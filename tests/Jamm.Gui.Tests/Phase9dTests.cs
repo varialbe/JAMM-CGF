@@ -28,7 +28,7 @@ public sealed class Phase9dTests
         if (timestamp == 1692057440)
         {
             Assert.Contains("Older legacy build", result.Reason);
-            Assert.True(result.Usable); Assert.Equal("#A66B00", result.Color);
+            Assert.True(result.Usable); Assert.Equal("#FFC94D", result.Color);
         }
         Assert.Equal(before, BuildFiles.Hash(path));
     }

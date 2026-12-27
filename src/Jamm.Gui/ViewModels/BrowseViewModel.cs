@@ -10,7 +10,7 @@ namespace Jamm.Gui.ViewModels;
 public sealed class CatalogRow(CatalogMod mod) : ObservableObject
 {
     private Avalonia.Media.IImage? icon;
-    private string adds = "Content summary unavailable. Select to check.", compatibility = "?", reason = "Unsure: select this mod to check its content.", color = "#D6A500";
+    private string adds = "Content summary unavailable. Select to check.", compatibility = "?", reason = "Unsure: select this mod to check its content.", color = "#FFC94D";
     private string compatibilityLabel = "Unknown";
     /// <summary>Proven resource counts.</summary>
     public string Adds { get => adds; internal set => SetProperty(ref adds, value); }
@@ -254,7 +254,7 @@ public sealed partial class BrowseViewModel : ObservableObject, IDisposable
         var row = Selected; IsLoading = true; Files.Clear(); SelectedFile = null;
         foreach (var image in Images) image.Dispose(); Images.Clear();
         if (row is null) { IsLoading = false; reading = null; current.Dispose(); return; }
-        row.CompatibilityIcon = "?"; row.CompatibilityColor = "#D6A500";
+        row.CompatibilityIcon = "?"; row.CompatibilityColor = "#FFC94D";
         row.CompatibilityLabel = "Unknown";
         row.CompatibilityReason = "Unsure: resolving selected source."; row.Adds = "Checking content…";
         DetailStatus = "Finding the download…";
@@ -294,7 +294,7 @@ public sealed partial class BrowseViewModel : ObservableObject, IDisposable
         string baseHash = await Task.Run(() => Jamm.Core.Building.BuildFiles.Hash(store.Config().Base!), token);
         var remote = await new SharedCompatibility(store, http).FindAsync(baseHash, chosen, null, token);
         if (remote is not null) { ShowFacts(row, remote.Facts, $"checked by JAMM server on {remote.CheckedUtc:yyyy-MM-dd HH:mm} UTC"); return; }
-        row.CompatibilityIcon = "?"; row.CompatibilityColor = "#D6A500";
+        row.CompatibilityIcon = "?"; row.CompatibilityColor = "#FFC94D";
         row.CompatibilityReason = "Unsure: checking selected file.";
         row.Adds = "Checking content…";
         DetailStatus = "Downloading for content check…"; IsIndeterminate = true;
@@ -311,7 +311,7 @@ public sealed partial class BrowseViewModel : ObservableObject, IDisposable
         row.Adds = facts.Adds.Length == 0 ? "No proven additions." : "Adds\n" + string.Join("\n", facts.Adds);
         row.CompatibilityIcon = facts.Compatibility == "Compatible" ? "✓" : facts.Compatibility == "Incompatible" ? "✕" : "?";
         row.CompatibilityLabel = facts.Compatibility switch { "Compatible" => "Compatible", "Incompatible" => "Incompatible", _ => "Warning" };
-        row.CompatibilityColor = facts.Compatibility == "Compatible" ? "#259D50" : facts.Compatibility == "Incompatible" ? "#D74040" : "#D6A500";
+        row.CompatibilityColor = facts.Compatibility == "Compatible" ? "#5BE08A" : facts.Compatibility == "Incompatible" ? "#FF8A94" : "#FFC94D";
         row.CompatibilityReason = facts.Compatibility + ": " + facts.Reason + " · " + source;
         var removed = facts.RemovedPerformanceChanges ?? [];
         row.RemovedPerformanceCount = removed.Count(r => r.Category != Jamm.Core.Patching.ModSanitizer.HudStyle && r.Category != Jamm.Core.Patching.ModSanitizer.GameplaySonar);
