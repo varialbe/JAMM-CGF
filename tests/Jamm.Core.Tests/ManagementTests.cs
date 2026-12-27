@@ -71,7 +71,7 @@ public sealed class ManagementTests : IDisposable
         var profiles = new ProfileLibrary(store);
         profiles.Create("cheap-wins", [mod.Id]);
         profiles.SetPerf("cheap-wins", masksRect: true, fishLod: true,
-            decorAnimNative: true, cacheHot: true, particlesFx: true);
+            decorAnimNative: true, cacheHot: true, particlesFx: true, fishAiSafe: true);
 
         var enabled = profiles.Get("cheap-wins").Perf;
         Assert.True(enabled.MasksRect);
@@ -79,15 +79,20 @@ public sealed class ManagementTests : IDisposable
         Assert.True(enabled.DecorAnimNative);
         Assert.True(enabled.CacheHot);
         Assert.True(enabled.ParticlesFx);
+        Assert.True(enabled.FishAiSafe);
 
         Assert.Equal(0, Jamm.Cli.ManagementCommand.Run("profile",
             ["perf", "cheap-wins", "fish-lod", "off"], store.Root));
         Assert.False(new ProfileLibrary(new ManagerStore(store.Root)).Get("cheap-wins").Perf.FishLod);
+        Assert.Equal(0, Jamm.Cli.ManagementCommand.Run("profile",
+            ["perf", "cheap-wins", "fish-ai-safe", "off"], store.Root));
+        Assert.False(new ProfileLibrary(new ManagerStore(store.Root)).Get("cheap-wins").Perf.FishAiSafe);
         Assert.False(new PerfSettings().MasksRect);
         Assert.False(new PerfSettings().FishLod);
         Assert.False(new PerfSettings().DecorAnimNative);
         Assert.False(new PerfSettings().CacheHot);
         Assert.False(new PerfSettings().ParticlesFx);
+        Assert.True(new PerfSettings().FishAiSafe);
     }
 
     [Fact]

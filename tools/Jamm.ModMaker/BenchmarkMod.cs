@@ -58,7 +58,9 @@ public sealed record BenchmarkOptions(
     int FishCap = -1,
     double FishScale = 1.0,
     int ProfileSampleRate = 16,
-    string? ProfileOnlyEntries = null);
+    string? ProfileOnlyEntries = null,
+    bool FishAiSafe = false,
+    bool FishStates = false);
 
 /// <summary>
 /// Test-only identical instrumentation pass for local frame-time benchmarking.
@@ -157,7 +159,15 @@ public static partial class BenchmarkMod
             foreach (string line in FishSleep.Apply(data))
                 decision?.Invoke(line);
         }
-
+        int fishAiApplied = 0;
+        double fishAiElapsedMs = 0;
+        if (options.FishAiSafe)
+        {
+            var result = FishAiRewrites.Apply(data, new FishAiRewriteOptions(StateFrequencies: FishAiRewrites.DefaultStateFrequencies));
+            fishAiApplied = result.AppliedEntries;
+            fishAiElapsedMs = result.Elapsed.TotalMilliseconds;
+            foreach (string line in result.Decisions) decision?.Invoke(line);
+        }
         if (options.TraceFish > 0) FishTrace.Instrument(data, options.Seed);
         BenchmarkFishExperiments.InstrumentFishAndSpawners(data, options.FishSleep);
         if (options.Profile)
@@ -172,13 +182,13 @@ public static partial class BenchmarkMod
         if (data.GameObjects.ByName("Fish") is not null)
             AddBenchScript(data, compiler, "jamm_b_apply_fish_cap", ApplyFishCapScriptGml(data));
         compiler.QueueCodeReplace(bench.EventHandlerFor(EventType.Create, 0u, data), CreateGml(options));
-        compiler.QueueCodeReplace(bench.EventHandlerFor(EventType.Destroy, 0u, data), DestroyGml(options.TraceFish > 0));
+        compiler.QueueCodeReplace(bench.EventHandlerFor(EventType.Destroy, 0u, data), DestroyGml(options.TraceFish > 0, options.FishStates));
         compiler.QueueCodeReplace(bench.EventHandlerFor(EventType.Other, (uint)EventSubtypeOther.RoomStart, data), RoomStartGml(data));
-        compiler.QueueCodeReplace(bench.EventHandlerFor(EventType.Step, (uint)EventSubtypeStep.BeginStep, data), BeginStepGml(data, options.TraceFish > 0, options.Profile, options.ProfileSampleRate));
+        compiler.QueueCodeReplace(bench.EventHandlerFor(EventType.Step, (uint)EventSubtypeStep.BeginStep, data), BeginStepGml(data, options.TraceFish > 0, options.Profile, options.ProfileSampleRate, options.FishStates));
         compiler.QueueCodeReplace(bench.EventHandlerFor(EventType.Step, (uint)EventSubtypeStep.EndStep, data), EndStepGml(data));
         compiler.QueueCodeReplace(bench.EventHandlerFor(EventType.Draw, (uint)EventSubtypeDraw.PreDraw, data), PreDrawGml());
         compiler.QueueCodeReplace(bench.EventHandlerFor(EventType.Draw, (uint)EventSubtypeDraw.DrawGUI, data), DrawGuiGml(data));
-        compiler.QueueCodeReplace(bench.EventHandlerFor(EventType.Draw, (uint)EventSubtypeDraw.DrawGUIEnd, data), DrawGuiEndGml(data, options));
+        compiler.QueueCodeReplace(bench.EventHandlerFor(EventType.Draw, (uint)EventSubtypeDraw.DrawGUIEnd, data), DrawGuiEndGml(data, options, fishAiApplied, fishAiElapsedMs));
         ModObjects.Compile(compiler);
 
         ModObjects.PlaceInstance(data, "NewWorld", bench, first: true);
@@ -260,6 +270,7 @@ public static partial class BenchmarkMod
             global.jamm_b_fish_depth = 0;
             global.jamm_b_fish_t0 = 0;
             global.jamm_b_fish_step_us = 0;
+            {{(o.FishStates ? "global.jamm_bs_states = ds_map_create(); global.jamm_bs_transitions = ds_map_create();" : "")}}
 
             jamm_b_scene = "{{scene}}";
             jamm_b_scene_req = jamm_b_scene;
@@ -362,7 +373,7 @@ public static partial class BenchmarkMod
             """;
     }
 
-    private static string DestroyGml(bool trace) => $$"""
+    private static string DestroyGml(bool trace, bool optionsFishStates) => $$"""
         if (variable_instance_exists(id, "jamm_b_owner") && jamm_b_owner)
         {
             {{(trace ? "buffer_delete(jamm_trace_buffer);" : "")}}
@@ -372,6 +383,7 @@ public static partial class BenchmarkMod
             ds_list_destroy(jamm_b_draw_list);
             ds_list_destroy(jamm_b_fish_step_list);
             ds_list_destroy(jamm_b_fish_count_list);
+            {{(optionsFishStates ? "ds_map_destroy(global.jamm_bs_states); ds_map_destroy(global.jamm_bs_transitions);" : "")}}
         }
         """;
 
@@ -411,7 +423,7 @@ public static partial class BenchmarkMod
         }
         """;
 
-    private static string BeginStepGml(UndertaleData data, bool trace, bool profile, int profileSampleRate)
+    private static string BeginStepGml(UndertaleData data, bool trace, bool profile, int profileSampleRate, bool fishStates)
     {
         bool hasSaveManager = data.GameObjects.ByName("SaveManager") is not null;
         string saveLock = hasSaveManager
@@ -430,6 +442,9 @@ public static partial class BenchmarkMod
         string waitSaveLoaded = hasSaveManager
             ? "if (instance_exists(SaveManager) && variable_instance_exists(SaveManager.id, \"loaded\") && !SaveManager.loaded) exit;"
             : "";
+        string stateCount = fishStates
+            ? "with (Fish) { var jamm_bs_state = -1; if (variable_instance_exists(id, \"state\")) jamm_bs_state = clamp(state, -1, 62); var jamm_bs_key = object_index * 64 + jamm_bs_state + 1; if (ds_map_exists(global.jamm_bs_states, jamm_bs_key)) ds_map_replace(global.jamm_bs_states, jamm_bs_key, ds_map_find_value(global.jamm_bs_states, jamm_bs_key) + 1); else ds_map_add(global.jamm_bs_states, jamm_bs_key, 1); if (variable_instance_exists(id, \"jamm_bs_prev\")) { if (jamm_bs_prev != jamm_bs_state) { var jamm_bs_tkey = object_index * 4096 + (clamp(jamm_bs_prev, -1, 62) + 1) * 64 + jamm_bs_state + 1; if (ds_map_exists(global.jamm_bs_transitions, jamm_bs_tkey)) ds_map_replace(global.jamm_bs_transitions, jamm_bs_tkey, ds_map_find_value(global.jamm_bs_transitions, jamm_bs_tkey) + 1); else ds_map_add(global.jamm_bs_transitions, jamm_bs_tkey, 1); } } jamm_bs_prev = jamm_bs_state; }"
+            : "";
 
         return $$"""
             {{(trace ? "global.jamm_trace_tick += 1;" : "")}}
@@ -438,6 +453,7 @@ public static partial class BenchmarkMod
             jamm_b_has_draw = 0;
             global.jamm_b_fish_step_us = 0;
             global.jamm_b_fish_depth = 0;
+            {{stateCount}}
             {{(profile ? $"if (jamm_b_state == 2) {{ global.__jamm_prof_frame += 1; global.__jamm_prof_on = (global.__jamm_prof_frame mod {profileSampleRate}) == 0; }} else global.__jamm_prof_on = 0;" : "")}}
             if (jamm_b_state == 2) jamm_b_step_samples += 1;
             {{saveLock}}
@@ -1050,7 +1066,61 @@ public static partial class BenchmarkMod
             """;
     }
 
-    private static string DrawGuiEndGml(UndertaleData data, BenchmarkOptions options)
+    private static string FishStatesHeadersGml() => """
+        var jamm_bs_used = ds_map_create();
+        var jamm_bs_line = "# fish_states ";
+        for (var jamm_bs_rank = 0; jamm_bs_rank < 400; jamm_bs_rank += 1)
+        {
+            var jamm_bs_key = ds_map_find_first(global.jamm_bs_states);
+            var jamm_bs_best = undefined;
+            var jamm_bs_best_count = -1;
+            while (jamm_bs_key != undefined)
+            {
+                if (!ds_map_exists(jamm_bs_used, jamm_bs_key) && ds_map_find_value(global.jamm_bs_states, jamm_bs_key) > jamm_bs_best_count)
+                {
+                    jamm_bs_best = jamm_bs_key;
+                    jamm_bs_best_count = ds_map_find_value(global.jamm_bs_states, jamm_bs_key);
+                }
+                jamm_bs_key = ds_map_find_next(global.jamm_bs_states, jamm_bs_key);
+            }
+            if (jamm_bs_best == undefined) break;
+            ds_map_add(jamm_bs_used, jamm_bs_best, 1);
+            if (jamm_bs_rank > 0) jamm_bs_line += ";";
+            jamm_bs_line += object_get_name(floor(jamm_bs_best / 64)) + ":" + string(jamm_bs_best mod 64 - 1) + "=" + string(jamm_bs_best_count);
+        }
+        file_text_write_string(jamm_b_f, jamm_bs_line);
+        file_text_writeln(jamm_b_f);
+        ds_map_destroy(jamm_bs_used);
+        var jamm_bs_used_trans = ds_map_create();
+        var jamm_bs_line_trans = "# fish_transitions ";
+        for (var jamm_bs_rank_trans = 0; jamm_bs_rank_trans < 400; jamm_bs_rank_trans += 1)
+        {
+            var jamm_bs_tkey = ds_map_find_first(global.jamm_bs_transitions);
+            var jamm_bs_best_trans = undefined;
+            var jamm_bs_best_count_trans = -1;
+            while (jamm_bs_tkey != undefined)
+            {
+                if (!ds_map_exists(jamm_bs_used_trans, jamm_bs_tkey) && ds_map_find_value(global.jamm_bs_transitions, jamm_bs_tkey) > jamm_bs_best_count_trans)
+                {
+                    jamm_bs_best_trans = jamm_bs_tkey;
+                    jamm_bs_best_count_trans = ds_map_find_value(global.jamm_bs_transitions, jamm_bs_tkey);
+                }
+                jamm_bs_tkey = ds_map_find_next(global.jamm_bs_transitions, jamm_bs_tkey);
+            }
+            if (jamm_bs_best_trans == undefined) break;
+            ds_map_add(jamm_bs_used_trans, jamm_bs_best_trans, 1);
+            if (jamm_bs_rank_trans > 0) jamm_bs_line_trans += ";";
+            var jamm_bs_object_trans = floor(jamm_bs_best_trans / 4096);
+            var jamm_bs_from_trans = floor((jamm_bs_best_trans mod 4096) / 64) - 1;
+            var jamm_bs_to_trans = (jamm_bs_best_trans mod 64) - 1;
+            jamm_bs_line_trans += object_get_name(jamm_bs_object_trans) + ":" + string(jamm_bs_from_trans) + ">" + string(jamm_bs_to_trans) + "=" + string(jamm_bs_best_count_trans);
+        }
+        file_text_write_string(jamm_b_f, jamm_bs_line_trans);
+        file_text_writeln(jamm_b_f);
+        ds_map_destroy(jamm_bs_used_trans);
+        """;
+
+    private static string DrawGuiEndGml(UndertaleData data, BenchmarkOptions options, int fishAiApplied, double fishAiElapsedMs)
     {
         bool profile = options.Profile;
         bool trace = options.TraceFish > 0;
@@ -1074,6 +1144,10 @@ public static partial class BenchmarkMod
             hasFish ? "instance_deactivate_object(Fish);" : ""
         }.Where(s => s.Length > 0));
         string fishCountExpr = hasFish ? "instance_number(Fish)" : "0";
+        string fishAiHeader = options.FishAiSafe
+            ? $"file_text_write_string(jamm_b_f, \"# fish_ai_safe applied={fishAiApplied} elapsed_ms={Num(fishAiElapsedMs)}\"); file_text_writeln(jamm_b_f);"
+            : "";
+        string fishStatesHeaders = options.FishStates ? FishStatesHeadersGml() : "";
 
         return $$"""
         var jamm_b_now = get_timer();
@@ -1234,6 +1308,8 @@ public static partial class BenchmarkMod
                 {
                     file_text_write_string(jamm_b_f, "# jamm_bench v1");
                     file_text_writeln(jamm_b_f);
+                    {{fishAiHeader}}
+                    {{fishStatesHeaders}}
                     var jamm_b_fish_grid = 0;
                     if (variable_global_exists("jamm_fg_enabled"))
                         jamm_b_fish_grid = global.jamm_fg_enabled;

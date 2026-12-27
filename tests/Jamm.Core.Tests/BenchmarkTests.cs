@@ -24,6 +24,66 @@ public class BenchmarkTests
         Assert.Contains("jamm_b_deep_y = 7200", create);
     }
 
+    [Fact]
+    public void FishStateHistogramInstrumentationAndFlagsAreAdded()
+    {
+        using var data = CreateSyntheticGame(includeOptionalObjects: true);
+        BenchmarkMod.Apply(data, new BenchmarkOptions(FishAiSafe: true, FishStates: true));
+        string beginStep = Code(data, "Step_1");
+        string drawGuiEnd = Code(data, "Draw_75");
+        string destroy = Code(data, "Destroy_0");
+        Assert.Contains("with (Fish)", beginStep);
+        Assert.Contains("jamm_bs_prev", beginStep);
+        Assert.Contains("ds_map_replace(global.jamm_bs_states, jamm_bs_key, ds_map_find_value(global.jamm_bs_states, jamm_bs_key) + 1)", beginStep);
+        Assert.Contains("ds_map_replace(global.jamm_bs_transitions, jamm_bs_tkey, ds_map_find_value(global.jamm_bs_transitions, jamm_bs_tkey) + 1)", beginStep);
+        Assert.DoesNotContain("ds_map_add(global.jamm_bs_states, jamm_bs_key, ds_map_find_value", beginStep);
+        Assert.DoesNotContain("ds_map_add(global.jamm_bs_transitions, jamm_bs_tkey, ds_map_find_value", beginStep);
+        Assert.Contains("global.jamm_bs_states", drawGuiEnd);
+        Assert.Contains("# fish_states", drawGuiEnd);
+        Assert.Contains("# fish_transitions", drawGuiEnd);
+        Assert.Contains("< 400", drawGuiEnd);
+        Assert.Contains("ds_map_destroy(global.jamm_bs_states)", destroy);
+        var parsed = Jamm.ModMaker.Program.ParseBenchOptions(["--fish-ai-safe", "--fish-states"]);
+        Assert.True(parsed.FishAiSafe);
+        Assert.True(parsed.FishStates);
+    }
+
+    [Fact]
+    public void FishStateRankingLoopsResetTheirOwnLocalsBeforeReadingThem()
+    {
+        using var data = CreateSyntheticGame(includeOptionalObjects: true);
+        // Apply compiles the generated Draw GUI End code with UndertaleModLib's CompileGroup.
+        BenchmarkMod.Apply(data, new BenchmarkOptions(FishAiSafe: true, FishStates: true));
+        string drawGuiEnd = Code(data, "Draw_75");
+
+        AssertRankLoopLocals(drawGuiEnd, "jamm_bs_rank", "jamm_bs_best", "jamm_bs_best_count", "jamm_bs_key");
+        AssertRankLoopLocals(drawGuiEnd, "jamm_bs_rank_trans", "jamm_bs_best_trans", "jamm_bs_best_count_trans", "jamm_bs_tkey");
+    }
+
+    private static void AssertRankLoopLocals(string gml, string rank, string best, string bestCount, string key)
+    {
+        int loopStart = gml.IndexOf($"for (var {rank} =", StringComparison.Ordinal);
+        Assert.True(loopStart >= 0, $"Could not find ranking loop for {rank}.");
+        int loopEnd = gml.IndexOf("file_text_write_string", loopStart, StringComparison.Ordinal);
+        Assert.True(loopEnd > loopStart, $"Could not find end of ranking loop for {rank}.");
+        string loop = gml[loopStart..loopEnd];
+
+        int whileStart = loop.IndexOf("while (", StringComparison.Ordinal);
+        Assert.True(whileStart >= 0, $"Could not find inner scan in ranking loop for {rank}.");
+        Assert.Contains($"var {key} =", loop[..whileStart]);
+        Assert.Contains($"var {best} = undefined;", loop[..whileStart]);
+        Assert.Contains($"var {bestCount} = -1;", loop[..whileStart]);
+
+        // The first use of each ranking local must be its declaration inside this iteration.
+        foreach (string local in new[] { rank, key, best, bestCount })
+        {
+            var firstUse = System.Text.RegularExpressions.Regex.Match(loop, $@"\b{System.Text.RegularExpressions.Regex.Escape(local)}\b");
+            Assert.True(firstUse.Success, $"Ranking local {local} is missing from its loop.");
+            Assert.True(firstUse.Index >= 4, $"Ranking local {local} has no declaration before its first use.");
+            Assert.Equal("var ", loop.Substring(firstUse.Index - 4, 4));
+        }
+    }
+
     [Theory]
     [InlineData(BenchmarkScene.Dock, "dock")]
     [InlineData(BenchmarkScene.Sonar, "sonar")]

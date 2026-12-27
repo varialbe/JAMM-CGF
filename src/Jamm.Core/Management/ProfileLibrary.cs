@@ -201,7 +201,7 @@ public sealed class ProfileLibrary(ManagerStore store)
     public ModProfile SetPerf(string name, bool? startEnabled = null, bool? fishGrid = null, int? interval = null,
         bool? decorSleep = null, bool? fishSleep = null, int? fishSleepMargin = null,
         bool? masksRect = null, bool? fishLod = null, bool? decorAnimNative = null,
-        bool? cacheHot = null, bool? particlesFx = null)
+        bool? cacheHot = null, bool? particlesFx = null, bool? fishAiSafe = null)
     {
         var profile = Get(name);
         if (interval is < 1 or > 60)
@@ -217,7 +217,8 @@ public sealed class ProfileLibrary(ManagerStore store)
             FishLod = fishLod ?? settings.FishLod,
             DecorAnimNative = decorAnimNative ?? settings.DecorAnimNative,
             CacheHot = cacheHot ?? settings.CacheHot,
-            ParticlesFx = particlesFx ?? settings.ParticlesFx
+            ParticlesFx = particlesFx ?? settings.ParticlesFx,
+            FishAiSafe = fishAiSafe ?? settings.FishAiSafe
         };
         var before = profile.BeforeWeakPc;
         if (before is not null) before = before with { Perf = Update(before.Perf) };

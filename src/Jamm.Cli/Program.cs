@@ -75,7 +75,7 @@ int Run(string[] arguments)
             cgfmm profile base <name> <mod> | addon <name> <mod> <base> | role <name> <mod> none
             cgfmm profile preset <name> weak-pc|default
             cgfmm profile builtin <name> <id> on|off
-            cgfmm profile perf <name> mode|grid|sleep|decor|masks-rect|fish-lod|decor-anim-native|cache-hot|particles-fx on|off
+            cgfmm profile perf <name> mode|grid|sleep|decor|masks-rect|fish-lod|decor-anim-native|cache-hot|particles-fx|fish-ai-safe on|off
             cgfmm profile perf <name> interval <ticks>
             cgfmm profile unlockfix <profile> <mod> on|off
             cgfmm apply [--profile <name>] [--yes]
@@ -90,6 +90,7 @@ int Run(string[] arguments)
             --verbose works with every command; --yes skips the apply/play install confirmation.
             cgfmm verify <data.win> [--verbose]
             cgfmm audit instances <data.win> [--json <file>] [--all]
+            cgfmm fish-ai analyze <archive.win> --out <directory> [--species A,B] [--dot] [--plan] [--verbose]
             cgfmm audit --asset-refs <mod-or-build.win> --base <original.win> [--json <file>]
             cgfmm inspect <data.win> [--verbose]
             cgfmm compare <original> <mod> [<mod> ...] [--json <file>] [--verbose]
@@ -102,6 +103,7 @@ int Run(string[] arguments)
     if (command == "modkit") return ModKitCommand.Run(arguments[1..], dataDirectory);
     if (command == "compat-scan") return CompatScanCommand.Run(arguments[1..], dataDirectory);
     if (command == "audit") return AuditCommand.Run(arguments[1..]);
+    if (command == "fish-ai") return FishAiCommand.Run(arguments[1..]);
     if (command == "link") return LinkCommand.Run(arguments[1..], dataDirectory);
     if (command is "builtin" or "config" or "add" or "list" or "remove" or "profile" or "apply" or "play"
         || command == "restore" && !arguments.Contains("--game", StringComparer.Ordinal))

@@ -389,6 +389,19 @@ public sealed class DecorSleepTests
                 }
                 """);
             Assert.True(profiles.Get("p2").Perf.DecorSleep);
+            Assert.True(profiles.Get("p2").Perf.FishAiSafe);
+
+            // Explicitly saved false remains false after the default changes.
+            string p3Path = Path.Combine(temp, "profiles", "p3.json");
+            File.WriteAllText(p3Path, """
+                {
+                  "name": "p3",
+                  "mods": [],
+                  "resolutions": {},
+                  "perf": { "fishAiSafe": false }
+                }
+                """);
+            Assert.False(profiles.Get("p3").Perf.FishAiSafe);
         }
         finally
         {
@@ -440,7 +453,7 @@ public sealed class DecorSleepTests
             Assert.Equal(Jamm.Core.Building.BuildFiles.Hash(basePath), Jamm.Core.Building.BuildFiles.Hash(outPlain));
 
             string outOff = Path.Combine(temp, "off.win");
-            Jamm.Core.Building.ArchiveBuilder.Build(basePath, [input], outOff, noRepack: true, perfSettings: new PerfSettings(DecorSleep: false) { FishSleep = false, CacheHot = false });
+            Jamm.Core.Building.ArchiveBuilder.Build(basePath, [input], outOff, noRepack: true, perfSettings: new PerfSettings(DecorSleep: false) { FishSleep = false, CacheHot = false, FishAiSafe = false });
             Assert.Equal(Jamm.Core.Building.BuildFiles.Hash(basePath), Jamm.Core.Building.BuildFiles.Hash(outOff));
 
             // 2. Profile default PerfSettings (DecorSleep: true, StartEnabled: false, FishGrid: false): installs DecorSleep only.

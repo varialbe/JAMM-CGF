@@ -2,6 +2,10 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Jamm.Cli;
 using Jamm.Core;
+using Jamm.ModMaker;
+using UndertaleModLib;
+using UndertaleModLib.Compiler;
+using UndertaleModLib.Models;
 
 namespace Jamm.Core.Tests;
 
@@ -76,6 +80,45 @@ public class CliTests
             Directory.CreateSymbolicLink(alias, directory);
             Assert.Throws<ArgumentException>(() => OutputFile.Validate(Path.Combine(alias, "input.dat"), [input], allowNewWin: true));
             File.Delete(alias);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public void FishAiCliWritesJsonMarkdownAndDotToTemporaryDirectory()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"jamm-fish-ai-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string archive = Path.Combine(directory, "synthetic.win");
+            string output = Path.Combine(directory, "reports");
+            using (var data = UndertaleData.CreateNew())
+            {
+                data.GeneralInfo.Major = 1; data.GeneralInfo.BytecodeVersion = 16;
+                var fish = ModObjects.Create(data, "Fish", false);
+                var species = ModObjects.Create(data, "SyntheticFish", false); species.ParentId = fish;
+                var step = fish.EventHandlerFor(EventType.Step, (uint)EventSubtypeStep.EndStep, data);
+                var compiler = new CompileGroup(data); compiler.QueueCodeReplace(step, "switch (state) { case 0: break; }"); ModObjects.Compile(compiler);
+                using var stream = File.Create(archive); UndertaleIO.Write(stream, data);
+            }
+            var root = new DirectoryInfo(AppContext.BaseDirectory);
+            while (root is not null && !File.Exists(Path.Combine(root.FullName, "src/Jamm.Cli/Jamm.Cli.csproj"))) root = root.Parent;
+            Assert.NotNull(root);
+            string cli = Path.Combine(root!.FullName, "src/Jamm.Cli/bin/Release/net10.0/cgfmm.dll");
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("dotnet")
+            {
+                ArgumentList = { cli, "fish-ai", "analyze", archive, "--out", output, "--dot", "--plan" },
+                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false
+            })!;
+            process.WaitForExit(30000);
+            string stdout = process.StandardOutput.ReadToEnd(); string stderr = process.StandardError.ReadToEnd();
+            Assert.True(process.ExitCode == 0, $"CLI failed ({process.ExitCode}). {stdout} {stderr}");
+            Assert.True(File.Exists(Path.Combine(output, "fish-ai.json")));
+            Assert.True(File.Exists(Path.Combine(output, "fish-ai.md")));
+            Assert.True(File.Exists(Path.Combine(output, "fish-ai-plan.md")));
+            Assert.Contains("Elapsed:", File.ReadAllText(Path.Combine(output, "fish-ai-plan.md")));
+            Assert.NotEmpty(Directory.GetFiles(Path.Combine(output, "dot"), "*.dot"));
         }
         finally { Directory.Delete(directory, recursive: true); }
     }

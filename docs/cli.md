@@ -38,6 +38,8 @@ for schemas, compatibility reporting, backups and all launch settings.
 | `profile perf <name> mode\|grid\|sleep\|decor on\|off` | Set the startup default for F8 scheduling, Fish Sleep, fish grid, or Decor Sleep |
 | `profile perf <name> masks-rect\|fish-lod\|decor-anim-native\|cache-hot\|particles-fx on\|off` | Toggle a GML optimization; `cache-hot` is on by default, while the behavior-changing experiments are off |
 | `profile perf <name> interval <ticks>` | Set the default distant-fish update interval from 1 to 60 ticks |
+| `profile perf <name> fish-ai-safe on\|off` | Behavior-preserving Fish AI rewrites (cheap state tests before collision queries, measured switch order). Default on; see [fish AI optimizer](reports/fish-ai-fsm-optimizer.md) |
+| `fish-ai analyze <archive.win> --out <dir> [--species A,B] [--dot] [--plan]` | Read-only Fish AI report: state machines, query sites, recommendations; `--dot` writes state graphs, `--plan` lists every rewrite that would be applied or skipped, with the reason |
 | `profile unlockfix <profile> <mod> on\|off` | Opt a mod into legacy boat and rod shop repair for this profile. Defaults to off. |
 | `apply [--profile <name>] [--yes]` | Check/build/verify/install the selected profile, confirming installation unless `--yes` |
 | `play [--profile <name>] [--yes]` | Ensure that profile is installed, then launch Wine/Proton without waiting |

@@ -42,7 +42,7 @@ public static class Program
                   bench   <endless-ocean.win> <out.win> --scene worldgen [--showcase]
                   bench   <endless-ocean.win> <out.win> --scene ocean-sonar
                   bench   <weather-perf.win> <out.win> --scene stress [--duration <sec>, minimum 180]
-                  bench   <in.win> <out.win> [--scene dock|sonar|deepwater|lightcycle] [--warmup <sec>] [--duration <sec>] [--max-samples <n>] [--out-file <name>] [--auto-exit|--no-exit] [--seed <n>] [--dock-x <x>] [--deep-x <x>] [--deep-y <y>] [--boat-slot <n>] [--deep-sonar] [--show-hud] [--profile [--profile-sample-rate <frames>]] [--profile-only <comma-separated-code-entries>] [--profile-scripts] [--trace-fish <ticks>] [--fish-grid] [--decor-sleep] [--screenshot] [--fish-mode full|nostep|nodraw|deactivate] [--fish-cap <n>] [--fish-scale <k>]
+                  bench   <in.win> <out.win> [--scene dock|sonar|deepwater|lightcycle] [--warmup <sec>] [--duration <sec>] [--max-samples <n>] [--out-file <name>] [--auto-exit|--no-exit] [--seed <n>] [--dock-x <x>] [--deep-x <x>] [--deep-y <y>] [--boat-slot <n>] [--deep-sonar] [--show-hud] [--profile [--profile-sample-rate <frames>]] [--profile-only <comma-separated-code-entries>] [--profile-scripts] [--trace-fish <ticks>] [--fish-grid] [--decor-sleep] [--fish-sleep] [--fish-ai-safe] [--fish-states] [--screenshot] [--fish-mode full|nostep|nodraw|deactivate] [--fish-cap <n>] [--fish-scale <k>]
                   export-pages <original.win> <dir>
                 The original is opened read-only; output must be a new path.
                 """);
@@ -170,6 +170,8 @@ public static class Program
         bool fishGrid = false;
         bool decorSleep = false;
         bool fishSleep = false;
+        bool fishAiSafe = false;
+        bool fishStates = false;
         bool screenshot = false;
         var fishMode = BenchmarkFishMode.Full;
         int fishCap = -1;
@@ -194,6 +196,8 @@ public static class Program
                 case "--fish-grid": fishGrid = true; break;
                 case "--decor-sleep": decorSleep = true; break;
                 case "--fish-sleep": fishSleep = true; break;
+                case "--fish-ai-safe": fishAiSafe = true; break;
+                case "--fish-states": fishStates = true; break;
                 case "--screenshot": screenshot = true; break;
                 case "--profile-scripts": profile = true; profileScripts = true; break;
                 case "--profile-sample-rate": profileSampleRate = ParseInt(RequireValue(args, ref i, arg), arg); profile = true; break;
@@ -224,7 +228,7 @@ public static class Program
 
         if (profileSampleRate < 1)
             throw new ArgumentException("--profile-sample-rate must be at least one frame.", nameof(args));
-        var options = new BenchmarkOptions(scene, warmup, duration, maxSamples, outFile, autoExit, seed, dockX, deepX, deepY, boatSlot, deepSonar, showHud, profile, profileScripts, traceFish, fishGrid, decorSleep, fishSleep, screenshot, fishMode, fishCap, fishScale, profileSampleRate, profileOnlyEntries);
+        var options = new BenchmarkOptions(scene, warmup, duration, maxSamples, outFile, autoExit, seed, dockX, deepX, deepY, boatSlot, deepSonar, showHud, profile, profileScripts, traceFish, fishGrid, decorSleep, fishSleep, screenshot, fishMode, fishCap, fishScale, profileSampleRate, profileOnlyEntries, fishAiSafe, fishStates);
         BenchmarkMod.ValidateOptions(options);
         return options;
     }
