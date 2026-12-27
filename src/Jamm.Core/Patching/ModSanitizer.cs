@@ -54,7 +54,7 @@ public sealed record ModSanitizerResult(ModPatch Patch, ModSanitizerReport Repor
 public static partial class ModSanitizer
 {
     /// <summary>Current deterministic sanitizer rule revision used to invalidate cached sanitized patches and compatibility checks.</summary>
-    public const int Version = 5;
+    public const int Version = 6;
 
     /// <summary>Category for delta/time_scalar/DELTA_INSTANT/room_speed/game_set_speed/frame-limiter edits.</summary>
     public const string Timing = "timing";
@@ -519,7 +519,8 @@ public static partial class ModSanitizer
         if (!keepGameplayChanges)
         {
             var effectiveSonar = sonarCondition ?? VanillaSonarCondition.FromPatch(patch);
-            keptAddedCode = SanitizeAddedSonarCode(keptAddedCode, effectiveSonar, removed);
+            bool isEndlessOcean = objectChanges.Added.Any(o => o.Name == Jamm.ModMaker.EndlessOceanMod.Controller);
+            keptAddedCode = SanitizeAddedSonarCode(keptAddedCode, effectiveSonar, removed, isEndlessOcean);
             keptChangedCode = SanitizeChangedSonarCode(keptChangedCode, effectiveSonar, removed);
             keptChangedObjects = SanitizeChangedSonarObjects(keptChangedObjects, removed);
             keptChangedRooms = SanitizeChangedSonarRooms(keptChangedRooms, removed);

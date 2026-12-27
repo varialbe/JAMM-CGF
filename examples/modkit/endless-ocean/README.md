@@ -1,4 +1,4 @@
-# Endless Ocean v0.3.0
+# Endless Ocean v0.3.1
 
 Take the final vanilla boat east to find sandy shelves, rocky slopes and lit trenches. The generated seabed follows the last placed rock mask, with solid rock all the way down to the room bottom. Pockets under rock outcrops open back into the main water column. Vanilla fish inhabit three depth bands, and occasional wrecks attract a rarer fish.
 

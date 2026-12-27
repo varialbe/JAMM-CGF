@@ -180,6 +180,132 @@ test('ocean sonar hooks are scoped to the region and preserve basic sonar', () =
     assert.doesNotMatch(step, /Boat\.boost_radar\s*=/);
 });
 
+test('sonar view restores vanilla shallow view 3 once after leaving ocean between 4500 and 4955', () => {
+    const sonarViewPath = new URL('../../src/Jamm.Core/Builtins/Worldgen/jmk_endless_ocean_sonar_view.gml', import.meta.url);
+    const body = readFileSync(sonarViewPath, 'utf8')
+        .replace(/\breturn;/g, '{ __done__ = true; break; }')
+        .replace(/(?<!["'])\bjmk_ocean_sonar_deep\s*=/g, 'this.jmk_ocean_sonar_deep =');
+    const makeSonar = () => {
+        const girl = { hide_ui: 0 };
+        const lure = { x: start + 5000, y: 4700, state: 2, deep: true, fish: -4 };
+        const state = { inside: true };
+        const view_xview = [0, 0, 0, 900];
+        const view_yview = [0, 0, 0, 1255];
+        const view_wview = [800, 0, 0, 3700];
+        const view_hview = [480, 0, 0, 3700];
+        const view_visible = [true, false, false, false];
+        const panel = {
+            id: 1,
+            active: 1,
+            shouldDraw: 1,
+            drawOverride: 0,
+            cave_sonar: 0,
+            fixed_y: 0,
+        };
+        const ctx = vm.createContext({
+            room_height: bottom,
+            view_xview, view_yview, view_wview, view_hview, view_visible,
+            min: Math.min, max: Math.max,
+            jmk_endless_ocean_inside: () => state.inside,
+            asset_get_index: name => (name === 'Girl' ? 'Girl' : name === 'Lure' ? 'Lure' : -1),
+            instance_exists: () => true,
+            instance_find: obj => (obj === 'Girl' ? girl : lure),
+            variable_instance_exists: (inst, name) => Object.prototype.hasOwnProperty.call(panel, name),
+        });
+        new vm.Script(`function run_sonar() { with (this) { var __done__ = false; do { ${body} } while (false); } }`,
+            { filename: sonarViewPath.pathname }).runInContext(ctx);
+        const step = () => ctx.run_sonar.call(panel);
+        return { girl, lure, state, panel, view_xview, view_yview, view_wview, view_hview, view_visible, step };
+    };
+
+    // Case 1: Enter deep ocean (4500 < y <= 4955), then leave -> restores (1255, 3700, 3700) once.
+    const a = makeSonar();
+    a.step();
+    assert.equal(a.view_yview[3], 4000);
+    assert.equal(a.view_wview[3], 2000);
+    assert.equal(a.view_hview[3], 2000);
+    assert.equal(a.view_visible[3], true);
+
+    a.state.inside = false;
+    a.step();
+    assert.equal(a.view_yview[3], 1255);
+    assert.equal(a.view_wview[3], 3700);
+    assert.equal(a.view_hview[3], 3700);
+
+    // Calling again after leaving does not overwrite another view rectangle.
+    a.view_yview[3] = 4123;
+    a.view_wview[3] = 2000;
+    a.view_hview[3] = 2000;
+    a.step();
+    assert.equal(a.view_yview[3], 4123);
+    assert.equal(a.view_wview[3], 2000);
+    assert.equal(a.view_hview[3], 2000);
+
+    // Case 2: Never changed by Endless Ocean -> never touches view 3 outside.
+    const b = makeSonar();
+    b.state.inside = false;
+    b.view_yview[3] = 4200;
+    b.view_wview[3] = 2000;
+    b.view_hview[3] = 2000;
+    b.step();
+    assert.equal(b.view_yview[3], 4200);
+    assert.equal(b.view_wview[3], 2000);
+    assert.equal(b.view_hview[3], 2000);
+
+    // Case 3: Leaving with cave_sonar / Deep Sonar active preserves its 2000x2000 view 3.
+    const c = makeSonar();
+    c.step();
+    c.panel.cave_sonar = 1;
+    c.state.inside = false;
+    c.view_yview[3] = 5500;
+    c.view_wview[3] = 2000;
+    c.view_hview[3] = 2000;
+    c.step();
+    assert.equal(c.view_yview[3], 5500);
+    assert.equal(c.view_wview[3], 2000);
+    assert.equal(c.view_hview[3], 2000);
+
+    // Case 4: Turning cave_sonar on inside clears ownership, so later leaving does not reset view 3.
+    const d = makeSonar();
+    d.step();
+    d.panel.cave_sonar = 1;
+    d.step();
+    d.panel.cave_sonar = 0;
+    d.state.inside = false;
+    d.view_yview[3] = 4300;
+    d.view_wview[3] = 2000;
+    d.view_hview[3] = 2000;
+    d.step();
+    assert.equal(d.view_yview[3], 4300);
+    assert.equal(d.view_wview[3], 2000);
+    assert.equal(d.view_hview[3], 2000);
+
+    // Case 5: Leaving while hide_ui is true still restores once.
+    const e = makeSonar();
+    e.step();
+    e.girl.hide_ui = 1;
+    e.state.inside = false;
+    e.step();
+    assert.equal(e.view_yview[3], 1255);
+    assert.equal(e.view_wview[3], 3700);
+    assert.equal(e.view_hview[3], 3700);
+
+    // Case 6: Returning shallow inside the ocean clears ownership so leaving does not touch view 3.
+    const f = makeSonar();
+    f.step();
+    f.lure.deep = false;
+    f.step();
+    f.lure.deep = true;
+    f.state.inside = false;
+    f.view_yview[3] = 4400;
+    f.view_wview[3] = 2000;
+    f.view_hview[3] = 2000;
+    f.step();
+    assert.equal(f.view_yview[3], 4400);
+    assert.equal(f.view_wview[3], 2000);
+    assert.equal(f.view_hview[3], 2000);
+});
+
 test('transition begins at the archive mask and eases over three chunks in both room depths', () => {
     const { layout } = setup();
     for (const [seam, height, reserve] of [[12991, 13000, 17], [20588, 26000, 12]]) {

@@ -701,6 +701,116 @@ public sealed class ModSanitizerTests
         Assert.Empty(bypassPatch.Changes["rooms"].Changed);
     }
 
+    [Fact]
+    public void SonarSanitizerExemptsOnlyEndlessOceanGuardedViewScript()
+    {
+        using var temp = new TemporaryDirectory();
+        string basePath = temp.PathFor("base.win");
+        string oceanPath = temp.PathFor("ocean.win");
+        string fakeNamePath = temp.PathFor("fake-name.win");
+        string fakeBypassPath = temp.PathFor("fake-bypass.win");
+        string thirdPartyPath = temp.PathFor("third-party.win");
+
+        WriteSyntheticGame(basePath, data =>
+        {
+            data.GameObjects.Add(new UndertaleGameObject { Name = data.Strings.MakeString("ToolData") });
+            data.GameObjects.Add(new UndertaleGameObject { Name = data.Strings.MakeString("RadarButton"), Visible = true });
+            data.GameObjects.Add(new UndertaleGameObject { Name = data.Strings.MakeString("SonarPanel"), Visible = true });
+            data.GameObjects.Add(new UndertaleGameObject { Name = data.Strings.MakeString("SonarPanelAdvanced"), Visible = false });
+            AddCode(data, "gml_Object_ToolData_Create_0", "item[0] = 0;\nitem[1] = SonarPanel;\nunlocked[1] = 0;\nitem[2] = SonarPanelAdvanced;\nunlocked[2] = -1;\n");
+            AddCode(data, "gml_Object_RadarButton_Step_0", "if (ToolData.unlocked[1] == 1 && SonarPanel.active) { visible = 1; } else { visible = 0; }\n");
+            AddCode(data, "gml_Object_SonarPanel_Create_0", "active = 0;\nshouldDraw = 0;\ndrawOverride = 0;\n");
+        });
+
+        const string oceanSonarView = """
+            if (!jmk_endless_ocean_inside()) exit;
+            shouldDraw = 1;
+            if (active && shouldDraw)
+            {
+                view_visible[3] = true;
+            }
+            """;
+
+        void WriteMod(string path, Action<UndertaleData> edit)
+        {
+            File.Copy(basePath, path);
+            using var stream = File.Open(path, FileMode.Open, FileAccess.ReadWrite);
+            var data = UndertaleIO.Read(stream);
+            edit(data);
+            stream.SetLength(0);
+            stream.Position = 0;
+            UndertaleIO.Write(stream, data);
+        }
+
+        // Valid Endless Ocean controller + guarded jmk_endless_ocean_sonar_view keeps view_visible[3] = true.
+        WriteMod(oceanPath, data =>
+        {
+            data.GameObjects.Add(new UndertaleGameObject { Name = data.Strings.MakeString("obj_jmk_endless_ocean") });
+            var inside = UndertaleCode.CreateEmptyEntry(data, "gml_Script_jmk_endless_ocean_inside");
+            data.Scripts.Add(new UndertaleScript { Name = data.Strings.MakeString("jmk_endless_ocean_inside"), Code = inside });
+            ReplaceCode(data, inside.Name.Content, "return 1;\n");
+            var view = UndertaleCode.CreateEmptyEntry(data, "gml_Script_jmk_endless_ocean_sonar_view");
+            data.Scripts.Add(new UndertaleScript { Name = data.Strings.MakeString("jmk_endless_ocean_sonar_view"), Code = view });
+            ReplaceCode(data, view.Name.Content, oceanSonarView);
+        });
+
+        // Third-party mod reusing the script name without obj_jmk_endless_ocean must still be stripped.
+        WriteMod(fakeNamePath, data =>
+        {
+            var inside = UndertaleCode.CreateEmptyEntry(data, "gml_Script_jmk_endless_ocean_inside");
+            data.Scripts.Add(new UndertaleScript { Name = data.Strings.MakeString("jmk_endless_ocean_inside"), Code = inside });
+            ReplaceCode(data, inside.Name.Content, "return 1;\n");
+            var view = UndertaleCode.CreateEmptyEntry(data, "gml_Script_jmk_endless_ocean_sonar_view");
+            data.Scripts.Add(new UndertaleScript { Name = data.Strings.MakeString("jmk_endless_ocean_sonar_view"), Code = view });
+            ReplaceCode(data, view.Name.Content, oceanSonarView);
+        });
+
+        // Mod adding obj_jmk_endless_ocean but forcing unguarded view_visible[3] = true and unlocking slot 1 must still be stripped.
+        WriteMod(fakeBypassPath, data =>
+        {
+            data.GameObjects.Add(new UndertaleGameObject { Name = data.Strings.MakeString("obj_jmk_endless_ocean") });
+            var view = UndertaleCode.CreateEmptyEntry(data, "gml_Script_jmk_endless_ocean_sonar_view");
+            data.Scripts.Add(new UndertaleScript { Name = data.Strings.MakeString("jmk_endless_ocean_sonar_view"), Code = view });
+            ReplaceCode(data, view.Name.Content, "ToolData.unlocked[1] = 1;\nview_visible[3] = true;\n");
+        });
+
+        // Normal third-party mod forcing view_visible[3] = true must still be stripped.
+        WriteMod(thirdPartyPath, data =>
+        {
+            var other = UndertaleCode.CreateEmptyEntry(data, "gml_Script_force_sonar");
+            data.Scripts.Add(new UndertaleScript { Name = data.Strings.MakeString("force_sonar"), Code = other });
+            ReplaceCode(data, other.Name.Content, "if (active && shouldDraw) { view_visible[3] = true; }\n");
+        });
+
+        using var baseLoaded = GameFileLoader.Load(basePath);
+        using var oceanLoaded = GameFileLoader.Load(oceanPath);
+        using var fakeNameLoaded = GameFileLoader.Load(fakeNamePath);
+        using var fakeBypassLoaded = GameFileLoader.Load(fakeBypassPath);
+        using var thirdPartyLoaded = GameFileLoader.Load(thirdPartyPath);
+        var sonar = VanillaSonarCondition.FromData(baseLoaded.Data);
+
+        var oceanSanitized = ModSanitizer.Sanitize(PatchBuilder.Create(baseLoaded, oceanLoaded, "Ocean"), sonarCondition: sonar);
+        Assert.Equal(0, oceanSanitized.Report.RemovedGameplayCount);
+        string oceanText = oceanSanitized.Patch.Changes["code"].Added.Single(c => c.Name == "gml_Script_jmk_endless_ocean_sonar_view").ModCode!.Text;
+        Assert.Contains("view_visible[3] = true", oceanText);
+
+        var fakeNameSanitized = ModSanitizer.Sanitize(PatchBuilder.Create(baseLoaded, fakeNameLoaded, "FakeName"), sonarCondition: sonar);
+        Assert.Equal(1, fakeNameSanitized.Report.RemovedGameplayCount);
+        string fakeNameText = fakeNameSanitized.Patch.Changes["code"].Added.Single(c => c.Name == "gml_Script_jmk_endless_ocean_sonar_view").ModCode!.Text;
+        Assert.DoesNotContain("view_visible[3] = true", fakeNameText);
+
+        var fakeBypassSanitized = ModSanitizer.Sanitize(PatchBuilder.Create(baseLoaded, fakeBypassLoaded, "FakeBypass"), sonarCondition: sonar);
+        Assert.Equal(1, fakeBypassSanitized.Report.RemovedGameplayCount);
+        string fakeBypassText = fakeBypassSanitized.Patch.Changes["code"].Added.Single(c => c.Name == "gml_Script_jmk_endless_ocean_sonar_view").ModCode!.Text;
+        Assert.DoesNotContain("view_visible[3] = true", fakeBypassText);
+        Assert.DoesNotContain("ToolData.unlocked[1] = 1", fakeBypassText);
+
+        var thirdPartySanitized = ModSanitizer.Sanitize(PatchBuilder.Create(baseLoaded, thirdPartyLoaded, "ThirdParty"), sonarCondition: sonar);
+        Assert.Equal(1, thirdPartySanitized.Report.RemovedGameplayCount);
+        string thirdPartyText = thirdPartySanitized.Patch.Changes["code"].Added.Single(c => c.Name == "gml_Script_force_sonar").ModCode!.Text;
+        Assert.DoesNotContain("view_visible[3] = true", thirdPartyText);
+    }
+
     private static void AddSprite(UndertaleData data, string name, uint width, uint height, int frameCount)
     {
         var existing = data.Sprites.ByName(name);
