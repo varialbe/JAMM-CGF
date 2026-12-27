@@ -54,6 +54,17 @@ public sealed class AssetTypeInferenceTests
     }
 
     [Fact]
+    public void ContradictingArgumentOnlyBlocksItself()
+    {
+        var (code, warnings) = Run(("gml_Script_give_item", "if (argument0 == 0) { tier = argument1 - 2; } var item = argument1; if (object_exists(item)) { slot[0] = item; }"),
+            ("press", "give_item(1, 3);"), ("start", "slot[0] = 3; for (var o = 0; o < 9; o++) { if (object_exists(o) && o != 2) { n = 1; } }"));
+        Assert.Equal("give_item(1, 3);", code["press"]);
+        Assert.StartsWith($"slot[0] = {Object("Wood")};", code["start"]);
+        Assert.Contains($"o != {Object("Charm")}", code["start"]);
+        Assert.Contains("number 3 in code 'press'", Assert.Single(warnings));
+    }
+
+    [Fact]
     public void UnrelatedNumbersAndLocalsOfOtherScriptsAreIgnored()
     {
         var (code, warnings) = Run(("a", "var value = 2; price = 2; x = 3;"), ("b", "var value = other_id; object_exists(value);"));

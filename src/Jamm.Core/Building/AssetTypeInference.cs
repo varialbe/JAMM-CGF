@@ -12,11 +12,15 @@ namespace Jamm.Core.Building;
 internal sealed class AssetTypeInference
 {
     private sealed record Literal(string Entry, GmlReferences.Token Token, int Value);
-    private sealed class Group
+    // One variable, array, script argument or local. Contradicting nodes prove nothing about the nodes linked to them.
+    private sealed class Node
     {
         internal readonly HashSet<string> Families = new(StringComparer.Ordinal);
         internal readonly List<Literal> Literals = [];
+        internal readonly HashSet<string> Links = new(StringComparer.Ordinal);
         internal string? Contradiction;
+        internal HashSet<string>? Shared;
+        internal bool TooLarge;
     }
 
     private static readonly HashSet<string> Neutral = new(StringComparer.Ordinal)
@@ -33,8 +37,7 @@ internal sealed class AssetTypeInference
     private readonly IReadOnlyDictionary<string, string[]> baseTables, modTables;
     private readonly Dictionary<string, string> assets;
     private readonly HashSet<string> scripts;
-    private readonly Dictionary<string, string> parent = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, Group> groups = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Node> nodes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<(GmlReferences.Token Token, string Value)>> edits = new(StringComparer.Ordinal);
 
     /// <summary>Numbers with incomplete or contradicting evidence. They were left unchanged.</summary>
@@ -51,15 +54,17 @@ internal sealed class AssetTypeInference
         scripts = modTables.GetValueOrDefault("scripts", []).ToHashSet(StringComparer.Ordinal);
         foreach (var (entry, text) in code.OrderBy(c => c.Key, StringComparer.Ordinal)) Scan(entry, text);
 
+        foreach (var node in nodes.Values.Where(n => n.Contradiction is null && n.Shared is null)) Connect(node);
+
         List<string> warnings = [];
-        foreach (var (root, group) in groups.OrderBy(g => g.Key, StringComparer.Ordinal))
+        foreach (var node in nodes.OrderBy(n => n.Key, StringComparer.Ordinal).Select(n => n.Value))
         {
-            if (parent[root] != root || group.Families.Count == 0) continue;
-            var added = group.Literals.Where(l => editable.Contains(l.Entry) && group.Families.Any(f => IsAdded(f, l.Value))).ToArray();
+            var families = node.Shared ?? node.Families.Concat(node.Links.SelectMany(l => nodes[l].Shared ?? [])).ToHashSet(StringComparer.Ordinal);
+            var added = node.Literals.Where(l => editable.Contains(l.Entry) && families.Any(f => IsAdded(f, l.Value))).ToArray();
             if (added.Length == 0) continue;
-            string family = group.Families.Order(StringComparer.Ordinal).First();
-            string? reason = group.Families.Count > 1 ? $"it is used as {string.Join(" and ", group.Families.Order(StringComparer.Ordinal))}"
-                : group.Contradiction ?? (group.Literals.Any(l => l.Value >= modTables[family].Length) ? $"it also holds numbers outside the {family} table" : null);
+            string family = families.Order(StringComparer.Ordinal).First();
+            string? reason = node.Contradiction ?? (families.Count > 1 ? $"it is used as {string.Join(" and ", families.Order(StringComparer.Ordinal))}"
+                : node.TooLarge ? $"it also holds numbers outside the {family} table" : null);
             foreach (var literal in added)
             {
                 if (reason is null)
@@ -69,7 +74,7 @@ internal sealed class AssetTypeInference
                 }
                 else
                 {
-                    string meant = string.Join(" or ", group.Families.Where(f => IsAdded(f, literal.Value)).Order(StringComparer.Ordinal)
+                    string meant = string.Join(" or ", families.Where(f => IsAdded(f, literal.Value)).Order(StringComparer.Ordinal)
                         .Select(f => $"{f}/{modTables[f][literal.Value]}"));
                     warnings.Add($"[CGF-ASSETID-001] {modName}: number {literal.Value} in code '{literal.Entry}', line {literal.Token.Line} may mean {meant}, but {reason}. "
                         + "It was left unchanged and can point to a different asset after merging. The mod author should use the asset name instead.");
@@ -109,9 +114,13 @@ internal sealed class AssetTypeInference
             }
             if (Variable(i, out int end) is not { } node) continue;
             string before = i > 0 ? t[i - 1].Value : "", after = end < t.Count ? t[end].Value : "";
-            if (Arithmetic.Contains(before) || Arithmetic.Contains(after)) Contradict(node, "it is also used in arithmetic");
+            // Counting through all asset numbers in a loop (x++) is still a use as an asset number.
+            bool counted = after is "+" or "-" && end + 1 < t.Count && t[end + 1].Value == after || before is "+" or "-" && i > 1 && t[i - 2].Value == before;
+            if (!counted && (Arithmetic.Contains(before) || Arithmetic.Contains(after))) Contradict(node, Where("is also used in arithmetic", i));
             if (after is "=" or "==" or "!=") Bind(node, end + 1);
         }
+
+        string Where(string what, int at) => $"the same variable {what} in code '{entry}', line {t[at].Line}";
 
         // A complete operand: number, string, asset, variable or call result.
         void Bind(string node, int start)
@@ -127,11 +136,11 @@ internal sealed class AssetTypeInference
                 if (negative) return; // -1, -4 and similar sentinels are no assets.
                 if (int.TryParse(t[start].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int value))
                     Of(node).Literals.Add(new(entry, t[start], value));
-                else Contradict(node, "it also holds other kinds of numbers");
+                else Contradict(node, Where("also holds other kinds of numbers", start));
                 return;
             }
-            if (negative) { Contradict(node, "it is also used in arithmetic"); return; }
-            if (t[start].Kind == 's') { Contradict(node, "it also holds text"); return; }
+            if (negative) { Contradict(node, Where("is also used in arithmetic", start)); return; }
+            if (t[start].Kind == 's') { Contradict(node, Where("also holds text", start)); return; }
             if (t[start].Kind != 'i') return;
             if (Asset(t[start].Value) is { } family) { if (Ends(start + 1)) Of(node).Families.Add(family); return; }
             if (start + 1 < t.Count && t[start + 1].Value == "(")
@@ -139,7 +148,7 @@ internal sealed class AssetTypeInference
                 if (Returns.TryGetValue(t[start].Value, out string? returned) && Close(start + 1) is var close && Ends(close + 1)) Of(node).Families.Add(returned);
                 return;
             }
-            if (Variable(start, out int end) is { } source && Ends(end)) Union(node, source);
+            if (Variable(start, out int end) is { } source && Ends(end)) Link(node, source);
         }
 
         void Call(int at)
@@ -253,22 +262,34 @@ internal sealed class AssetTypeInference
 
     private void Contradict(string node, string reason) => Of(node).Contradiction ??= reason;
 
-    private string Root(string node)
+    private Node Of(string name)
     {
-        if (!parent.TryGetValue(node, out string? up)) { parent[node] = node; groups[node] = new(); return node; }
-        return up == node ? node : parent[node] = Root(up);
+        if (!nodes.TryGetValue(name, out var node)) nodes[name] = node = new();
+        return node;
     }
 
-    private Group Of(string node) => groups[Root(node)];
-
-    private void Union(string a, string b)
+    private void Link(string a, string b)
     {
-        string left = Root(a), right = Root(b);
-        if (left == right) return;
-        parent[right] = left;
-        groups[left].Families.UnionWith(groups[right].Families);
-        groups[left].Literals.AddRange(groups[right].Literals);
-        groups[left].Contradiction ??= groups[right].Contradiction;
-        groups.Remove(right);
+        if (a == b) return;
+        Of(a).Links.Add(b); Of(b).Links.Add(a);
+    }
+
+    // Everything reachable without passing a contradicting node shares one set of asset families.
+    private void Connect(Node start)
+    {
+        HashSet<string> shared = new(StringComparer.Ordinal);
+        List<Node> members = [];
+        Stack<Node> open = new([start]);
+        start.Shared = shared;
+        while (open.TryPop(out var node))
+        {
+            members.Add(node);
+            shared.UnionWith(node.Families);
+            foreach (var next in node.Links.Select(l => nodes[l]).Where(n => n.Contradiction is null && n.Shared is null)) { next.Shared = shared; open.Push(next); }
+        }
+        if (shared.Count != 1) return;
+        int size = modTables[shared.Single()].Length;
+        bool tooLarge = members.Any(m => m.Literals.Any(l => l.Value >= size));
+        foreach (var member in members) member.TooLarge = tooLarge;
     }
 }
