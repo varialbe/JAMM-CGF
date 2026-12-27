@@ -51,6 +51,219 @@ internal static class HarborValuesScene
                 $"Harbor Town object '{Controller}' is not placed in room 'NewWorld'. " +
                 "Raw 'modkit build' output only declares the area; run 'cgfmm build' first to place it.");
 
+        bool hasWeather = data.GameObjects.ByName("obj_jamm_weather") is not null
+            && data.Scripts.ByName("jamm_weather_population") is not null
+            && data.Scripts.ByName("jamm_weather_change") is not null
+            && data.Scripts.ByName("jamm_weather_command") is not null;
+        bool hasEndlessOcean = data.GameObjects.ByName("obj_jmk_endless_ocean") is not null
+            && data.Scripts.ByName("jmk_endless_ocean_load") is not null
+            && data.Scripts.ByName("jmk_endless_ocean_dispose") is not null;
+
+        string waitForOptional = hasWeather ? "if (!instance_exists(obj_jamm_weather)) exit;" : "";
+        string vanillaWeatherFilter = hasWeather
+            ? """
+                    if (!variable_instance_exists(obj_jamm_weather.id, "weather_vanilla_fish")
+                        || !ds_exists(obj_jamm_weather.weather_vanilla_fish, ds_type_map)) continue;
+                    if (!ds_map_exists(obj_jamm_weather.weather_vanilla_fish, object_index)) continue;
+                    var hv_stay_night = variable_instance_exists(id, "stayOutAtNight") && stayOutAtNight;
+                    if (!hv_stay_night && variable_instance_exists(id, "TRUE_START_Y") && TRUE_START_Y >= 1294 && TRUE_START_Y <= 1950) continue;
+            """
+            : "";
+        string weatherSpawnChecks = hasWeather
+            ? """
+                // Weather Pack check: spawn a fresh weather fish via the real mod scripts at research 1000.
+                var wp_ctrl = instance_find(obj_jamm_weather, 0);
+                if (!instance_exists(wp_ctrl))
+                {
+                    hv_row_check = "weather_fish_skipped_no_controller";
+                    hv_row_expected = 0;
+                    hv_row_actual = 0;
+                    hv_row_ok = 0;
+                    show_debug_message("harbor-values: weather_fish_skipped: obj_jamm_weather missing.");
+                    event_user(0);
+                }
+                else if (!variable_instance_exists(CatalogData.id, "jamm_fish_names"))
+                {
+                    hv_row_check = "weather_fish_skipped_no_catalog_map";
+                    hv_row_expected = 0;
+                    hv_row_actual = 0;
+                    hv_row_ok = 0;
+                    show_debug_message("harbor-values: weather_fish_skipped: CatalogData.jamm_fish_names missing.");
+                    event_user(0);
+                }
+                else
+                {
+                    var wp_pre = ds_map_create();
+                    var wp_fish = noone;
+                    var wp_tried = false;
+                    var wp_count = wp_ctrl.weather_count;
+                    with (wp_ctrl)
+                    {
+                        weather_override = -1;
+                        jamm_weather_change(-1, true);
+                    }
+                    with (Fish)
+                    {
+                        if (variable_instance_exists(id, "jamm_weather_owner"))
+                            ds_map_add(wp_pre, id, 1);
+                    }
+                    for (var wp_w = 0; wp_w < wp_count && wp_fish == noone; wp_w += 1)
+                    {
+                        if (wp_ctrl.weather_species[wp_w] <= 0) continue;
+                        wp_tried = true;
+                        var wp_key = wp_ctrl.weather_key[wp_w];
+                        jamm_weather_command(wp_key);
+                        with (wp_ctrl)
+                        {
+                            weather_override = wp_w;
+                            jamm_weather_change(wp_w, true);
+                        }
+                        with (Fish)
+                        {
+                            if (wp_fish == noone && variable_instance_exists(id, "jamm_weather_owner") && !ds_map_exists(wp_pre, id))
+                                wp_fish = id;
+                        }
+                    }
+                    ds_map_destroy(wp_pre);
+                    if (!instance_exists(wp_fish))
+                    {
+                        hv_row_check = wp_tried ? "weather_fish_skipped_no_spawn" : "weather_fish_skipped_no_species";
+                        hv_row_expected = 0;
+                        hv_row_actual = 0;
+                        hv_row_ok = 0;
+                        show_debug_message("harbor-values: " + hv_row_check + ": real weather scripts did not spawn a new weather fish.");
+                        event_user(0);
+                    }
+                    else
+                    {
+                        var wp_spawn_mod = wp_fish.base_lunge_mod;
+                        with (Rod) event_perform(ev_other, ev_user0);
+                        var wp_after_rod_mod = wp_fish.base_lunge_mod;
+                        harbor.harbor_level[3] = 0;
+                        with (Rod) event_perform(ev_other, ev_user0);
+                        var wp_l0 = wp_fish.base_lunge_mod;
+                        harbor.harbor_level[3] = 1000;
+                        with (Rod) event_perform(ev_other, ev_user0);
+                        var wp_expected = wp_l0 * (1 + hv_bite_bonus);
+                        hv_row_check = "weather_fish_spawn_r1000";
+                        hv_row_expected = wp_expected;
+                        hv_row_actual = wp_spawn_mod;
+                        hv_row_ok = (hv_bite_bonus > 0) && (abs(wp_spawn_mod - wp_expected) <= 0.0001);
+                        event_user(0);
+                        hv_row_check = "weather_fish_after_rod_r1000";
+                        hv_row_expected = wp_expected;
+                        hv_row_actual = wp_after_rod_mod;
+                        hv_row_ok = (hv_bite_bonus > 0) && (abs(wp_after_rod_mod - wp_expected) <= 0.0001);
+                        event_user(0);
+                    }
+                    with (wp_ctrl)
+                    {
+                        weather_override = -1;
+                        jamm_weather_change(-1, true);
+                    }
+                }
+            """
+            : "";
+        string oceanSpawnChecks = hasEndlessOcean
+            ? """
+                // Endless Ocean check: load a real content chunk while research is 1000.
+                var eo_ctrl = instance_find(obj_jmk_endless_ocean, 0);
+                if (!instance_exists(eo_ctrl))
+                {
+                    hv_row_check = "endless_ocean_fish_skipped_no_controller";
+                    hv_row_expected = 0;
+                    hv_row_actual = 0;
+                    hv_row_ok = 0;
+                    show_debug_message("harbor-values: endless_ocean_fish_skipped: obj_jmk_endless_ocean missing.");
+                    event_user(0);
+                }
+                else if (!variable_instance_exists(eo_ctrl.id, "ocean_chunks") || !ds_exists(eo_ctrl.ocean_chunks, ds_type_map))
+                {
+                    hv_row_check = "endless_ocean_fish_skipped_not_ready";
+                    hv_row_expected = 0;
+                    hv_row_actual = 0;
+                    hv_row_ok = 0;
+                    show_debug_message("harbor-values: endless_ocean_fish_skipped: ocean_chunks not initialized.");
+                    event_user(0);
+                }
+                else
+                {
+                    var eo_owned = -1;
+                    var eo_fish = noone;
+                    for (var eo_try = 0; eo_try < 8 && eo_fish == noone; eo_try += 1)
+                    {
+                        var eo_chunk = eo_ctrl.ocean_content_chunk + eo_try;
+                        if (eo_chunk >= eo_ctrl.ocean_chunk_count) break;
+                        if (ds_map_exists(eo_ctrl.ocean_chunks, eo_chunk)) continue;
+                        var eo_list = ds_list_create();
+                        with (eo_ctrl) jmk_endless_ocean_load(eo_chunk, eo_list);
+                        for (var eo_i = 0; eo_i < ds_list_size(eo_list); eo_i += 1)
+                        {
+                            var eo_cand = ds_list_find_value(eo_list, eo_i);
+                            if (instance_exists(eo_cand) && variable_instance_exists(eo_cand, "jmk_endless_ocean_fish"))
+                            {
+                                eo_fish = eo_cand;
+                                break;
+                            }
+                        }
+                        if (eo_fish != noone)
+                        {
+                            eo_owned = eo_list;
+                        }
+                        else
+                        {
+                            with (eo_ctrl)
+                            {
+                                for (var eo_i = 0; eo_i < ds_list_size(eo_list); eo_i += 1)
+                                    jmk_endless_ocean_dispose(ds_list_find_value(eo_list, eo_i));
+                            }
+                            ds_list_destroy(eo_list);
+                        }
+                    }
+                    if (!instance_exists(eo_fish))
+                    {
+                        hv_row_check = "endless_ocean_fish_skipped_no_spawn";
+                        hv_row_expected = 0;
+                        hv_row_actual = 0;
+                        hv_row_ok = 0;
+                        show_debug_message("harbor-values: endless_ocean_fish_skipped: jmk_endless_ocean_load did not spawn a fish across 8 chunks.");
+                        event_user(0);
+                    }
+                    else
+                    {
+                        var eo_spawn_mod = eo_fish.base_lunge_mod;
+                        with (Rod) event_perform(ev_other, ev_user0);
+                        var eo_after_rod_mod = eo_fish.base_lunge_mod;
+                        harbor.harbor_level[3] = 0;
+                        with (Rod) event_perform(ev_other, ev_user0);
+                        var eo_l0 = eo_fish.base_lunge_mod;
+                        harbor.harbor_level[3] = 1000;
+                        with (Rod) event_perform(ev_other, ev_user0);
+                        var eo_expected = eo_l0 * (1 + hv_bite_bonus);
+                        hv_row_check = "endless_ocean_fish_spawn_r1000";
+                        hv_row_expected = eo_expected;
+                        hv_row_actual = eo_spawn_mod;
+                        hv_row_ok = (hv_bite_bonus > 0) && (abs(eo_spawn_mod - eo_expected) <= 0.0001);
+                        event_user(0);
+                        hv_row_check = "endless_ocean_fish_after_rod_r1000";
+                        hv_row_expected = eo_expected;
+                        hv_row_actual = eo_after_rod_mod;
+                        hv_row_ok = (hv_bite_bonus > 0) && (abs(eo_after_rod_mod - eo_expected) <= 0.0001);
+                        event_user(0);
+                    }
+                    if (eo_owned >= 0)
+                    {
+                        with (eo_ctrl)
+                        {
+                            for (var eo_i = 0; eo_i < ds_list_size(eo_owned); eo_i += 1)
+                                jmk_endless_ocean_dispose(ds_list_find_value(eo_owned, eo_i));
+                        }
+                        ds_list_destroy(eo_owned);
+                    }
+                }
+            """
+            : "";
+
         string dismiss = string.Join("\n", new[] { "GameModeMenu", "GM_Classic", "GM_Realism" }
             .Where(name => data.GameObjects.ByName(name) is not null)
             .Select(name => $"if (instance_exists({name})) {{ with ({name}) instance_destroy(); exit; }}"));
@@ -136,6 +349,7 @@ internal static class HarborValuesScene
             if (!instance_exists(SaveManager) || !SaveManager.loaded) exit;
             if (!instance_exists(Girl) || !instance_exists(Rod) || !instance_exists(Lure)) exit;
             if (!instance_exists(Analytics) || !instance_exists(UpgradeData) || !instance_exists(CatalogData) || !instance_exists(GearData)) exit;
+            {{waitForOptional}}
             var harbor = instance_find({{Controller}}, 0);
             if (!instance_exists(harbor)) exit;
 
@@ -189,6 +403,11 @@ internal static class HarborValuesScene
                 with (Fish)
                 {
                     if (other.hv_fish_count >= 5) continue;
+                    // Track only persistent vanilla population: weather schools and ocean chunks despawn/recycle fish,
+                    // and Weather Pack parks replaceable daytime surface fish (TRUE_START_Y in [1294, 1950]) during weather.
+                    if (variable_instance_exists(id, "jamm_weather_owner")) continue;
+                    if (variable_instance_exists(id, "jmk_endless_ocean_fish")) continue;
+                    {{vanillaWeatherFilter}}
                     if (variable_instance_exists(id, "hollow") && hollow) continue;
                     if (!variable_instance_exists(id, "base_lunge_mod")) continue;
                     if (!variable_instance_exists(id, "display_size") || display_size < 1 || display_size > 4) continue;
@@ -203,12 +422,14 @@ internal static class HarborValuesScene
                         if (!variable_instance_exists(id, "MAX_STAMINA")) continue;
                         if (!variable_instance_exists(id, "old_depth")) continue;
                         other.hv_fish_ids[0] = id;
+                        other.hv_fish_names[0] = object_get_name(object_id);
                         other.hv_sale_fish = id;
                         other.hv_fish_count = 1;
                     }
                     else if (object_id != other.hv_fish_ids[0].object_id)
                     {
                         other.hv_fish_ids[other.hv_fish_count] = id;
+                        other.hv_fish_names[other.hv_fish_count] = object_get_name(object_id);
                         other.hv_fish_count += 1;
                     }
                 }
@@ -238,7 +459,7 @@ internal static class HarborValuesScene
                 if (!instance_exists(hv_fish_ids[fi]))
                 {
                     hv_done = true;
-                    show_error("Harbor values bench lost a tracked fish instance at phase " + string(hv_phase) + ".", true);
+                    show_error("Harbor values bench lost a tracked fish instance (" + hv_fish_names[fi] + ") at phase " + string(hv_phase) + ".", true);
                     game_end();
                     exit;
                 }
@@ -404,6 +625,9 @@ internal static class HarborValuesScene
                 gear_destroy();
                 hv_fez = noone;
                 Girl.dollars = hv_dollars_before;
+
+                {{weatherSpawnChecks}}
+                {{oceanSpawnChecks}}
 
                 hv_phase = 3;
                 exit;

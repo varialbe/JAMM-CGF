@@ -55,8 +55,51 @@ public sealed class BenchValueScenesTests
         Assert.Contains("reload_bite_not_compounded", step);
         Assert.Contains("reload_sale_not_compounded", step);
         Assert.Contains("reload_lure_not_compounded", step);
+        Assert.Contains("jamm_weather_owner", step);
+        Assert.Contains("jmk_endless_ocean_fish", step);
+        Assert.DoesNotContain("weather_fish_spawn_r1000", step);
+        Assert.DoesNotContain("endless_ocean_fish_spawn_r1000", step);
         Assert.Contains(output.Rooms.ByName("NewWorld")!.GameObjects,
             instance => instance.ObjectDefinition?.Name.Content == "obj_jamm_bench_harbor_values");
+    }
+
+    [Fact]
+    public void HarborValuesWithWeatherAndEndlessOceanFiltersVanillaAndChecksDynamicSpawns()
+    {
+        using var data = CreateSyntheticGame(
+            [
+                "SaveManager", "GameModeMenu", "Girl", "Rod", "Lure", "Fish", "Analytics", "UpgradeData",
+                "CatalogData", "GearData", "Fez", "jmk_harbor_town_object_harbor",
+                "obj_jamm_weather", "obj_jmk_endless_ocean"
+            ],
+            [
+                "jmk_harbor_town_script_command", "jmk_harbor_town_script_research", "jmk_harbor_town_script_save",
+                "fish_appraise", "fish_respawn", "get_index_for_object", "gear_equip", "gear_destroy",
+                "jamm_weather_population", "jamm_weather_change", "jamm_weather_command",
+                "jmk_endless_ocean_load", "jmk_endless_ocean_dispose"
+            ],
+            placeObject: "jmk_harbor_town_object_harbor");
+
+        using var output = RunScene(data, "harbor-values");
+        string step = ModObjects.Decompile(output, output.Code.ByName("gml_Object_obj_jamm_bench_harbor_values_Step_1")!);
+
+        Assert.Contains("jamm_weather_owner", step);
+        Assert.Contains("jmk_endless_ocean_fish", step);
+        Assert.Contains("weather_vanilla_fish", step);
+        Assert.Contains("TRUE_START_Y", step);
+        Assert.Contains("stayOutAtNight", step);
+        Assert.Contains("jamm_weather_command(", step);
+        Assert.Contains("jamm_weather_change(", step);
+        Assert.Contains("weather_fish_spawn_r1000", step);
+        Assert.Contains("weather_fish_after_rod_r1000", step);
+        Assert.Contains("weather_fish_skipped_no_spawn", step);
+        Assert.Contains("weather_fish_skipped_no_catalog_map", step);
+        Assert.Contains("jmk_endless_ocean_load(", step);
+        Assert.Contains("jmk_endless_ocean_dispose(", step);
+        Assert.Contains("endless_ocean_fish_spawn_r1000", step);
+        Assert.Contains("endless_ocean_fish_after_rod_r1000", step);
+        Assert.Contains("endless_ocean_fish_skipped_no_spawn", step);
+        Assert.Contains("endless_ocean_fish_skipped_not_ready", step);
     }
 
     [Fact]
