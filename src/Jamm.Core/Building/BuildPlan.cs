@@ -373,7 +373,8 @@ public sealed record BuildPlan(IReadOnlyList<PlannedAsset> Assets, IReadOnlyList
             text.Append(string.Concat(lines[cursor..hunk.Start]));
             bool catalogUnion = asset.StartsWith("code/gml_Object_CatalogData_", StringComparison.Ordinal)
                 && hunk.Status == "CONFLICT" && hunk.KeepBoth is not null && CatalogMerge.DisjointWrites(hunk.Versions.Select(v => v.Text));
-            string? slotUnion = LegacySlotRelocation.SlotUnion(asset, hunk);
+            string? slotUnion = LegacySlotRelocation.SlotUnion(asset, hunk)
+                ?? (hunkChoice is null ? IndependentInsertions.WithInputGuard(hunk) : null);
             string hunkText;
             int[] activeMods;
             if (slotUnion is not null)

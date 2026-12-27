@@ -262,7 +262,7 @@ public sealed partial class MainViewModel : ObservableObject
                     RemovedGameplayCount = info.Report?.RemovedGameplayCount ?? 0,
                     SanitizedDetails = info.Report?.FormatDetails() ?? "",
                     KeepAuthorPerformanceChanges = m.Mod.EffectiveKeepAuthorPerformanceChanges,
-                    KeepAuthorHudDesign = m.Mod.KeepAuthorHudDesign,
+                    KeepAuthorHudDesign = m.Mod.HudDesignChoice ?? info.Report?.AuthorKeepsHud ?? false,
                     KeepAuthorGameplayChanges = m.Mod.KeepAuthorGameplayChanges,
                     IsModKit = isModKit,
                     SourceFolder = m.Mod.SourceFolder,

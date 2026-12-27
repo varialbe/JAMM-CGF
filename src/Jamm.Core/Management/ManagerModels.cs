@@ -81,6 +81,13 @@ public sealed record ManagedMod(string Id, string Name, string SourceFileName, s
     public bool EffectiveKeepAuthorPerformanceChanges => KeepAuthorPerformanceChangesConfigured && KeepAuthorPerformanceChanges;
     /// <summary>Expert per-mod opt-out that keeps the author's HUD/UI asset replacements instead of reverting to base HUD art.</summary>
     public bool KeepAuthorHudDesign { get; init; }
+
+    /// <summary>Whether the user chose <see cref="KeepAuthorHudDesign"/>; otherwise the mod's own flag decides.</summary>
+    public bool KeepAuthorHudDesignConfigured { get; init; }
+
+    /// <summary>The user's HUD choice, or null when the mod's own flag decides.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool? HudDesignChoice => KeepAuthorHudDesignConfigured || KeepAuthorHudDesign ? KeepAuthorHudDesign : null;
     /// <summary>Expert per-mod opt-out that keeps the author's gameplay/sonar changes instead of enforcing vanilla progression.</summary>
     public bool KeepAuthorGameplayChanges { get; init; }
     /// <summary>Source folder path on disk for ModKit folder mods.</summary>

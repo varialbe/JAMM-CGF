@@ -382,3 +382,13 @@ return 0;
 ```
 
 Add that `.win` with `cgfmm add angler-gear.win` (or in the GUI) alongside any ModKit or legacy mods!
+
+## Keep your own HUD design
+
+The HUD is shared by all mods, so JAMM restores the base game's wallet, XP bar, catalog, icon and font art by default. If your mod redesigns the HUD on purpose (for example an overhaul), add a script named `jamm_keep_ui`:
+
+```gml
+return -1;
+```
+
+JAMM only checks that the script exists. Your HUD art is then kept by default. Players can still turn this off for your mod in the GUI, and if another mod keeps its HUD too, both changes are merged or reported as a conflict as usual. The flag does not affect JAMM's performance and gameplay rules.

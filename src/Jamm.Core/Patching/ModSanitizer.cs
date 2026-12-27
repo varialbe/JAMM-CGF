@@ -17,6 +17,9 @@ public sealed record ClassifiedHunk(string Category, int BaseStart, int BaseLeng
 public sealed record ModSanitizerReport(int SanitizerVersion, string ModSha256, string BaseSha256, bool IsJammMod,
     IReadOnlyList<SanitizedChange> Removed, IReadOnlyList<SanitizedChange> Unclassified)
 {
+    /// <summary>Whether the mod asks to keep its own HUD design (<see cref="ModSanitizer.KeepUiFlag"/>).</summary>
+    public bool AuthorKeepsHud { get; init; }
+
     /// <summary>Count of removed third-party performance hacks (all categories except <see cref="ModSanitizer.HudStyle"/> and <see cref="ModSanitizer.GameplaySonar"/>).</summary>
     public int RemovedPerformanceCount => Removed.Count(r => r.Category != ModSanitizer.HudStyle && r.Category != ModSanitizer.GameplaySonar);
 
@@ -54,7 +57,7 @@ public sealed record ModSanitizerResult(ModPatch Patch, ModSanitizerReport Repor
 public static partial class ModSanitizer
 {
     /// <summary>Current deterministic sanitizer rule revision used to invalidate cached sanitized patches and compatibility checks.</summary>
-    public const int Version = 6;
+    public const int Version = 7;
 
     /// <summary>Category for delta/time_scalar/DELTA_INSTANT/room_speed/game_set_speed/frame-limiter edits.</summary>
     public const string Timing = "timing";
@@ -127,11 +130,11 @@ public static partial class ModSanitizer
 
     // Explicit GML line patterns for each category:
     // 1. timing: writes to delta, delta_fixed, delta_previous, time_scalar, time_scalar_last, DELTA_INSTANT, room_speed;
-    //    or calls to game_set_speed/game_get_speed; or busy-wait frame pacing with get_timer()/target_fps/target_frame_time.
+    //    or calls to game_set_speed/game_get_speed/display_reset (anti-aliasing and vsync; closes the game at start under Proton); or busy-wait frame pacing with get_timer()/target_fps/target_frame_time.
     [GeneratedRegex(@"^(?:var\s+)?(?:(?:self|other|global|Girl)\.)?(?:delta|delta_fixed|delta_previous|time_scalar|time_scalar_last|DELTA_INSTANT|room_speed)\s*(?:=|\+=|-=|\*=|/=)", RegexOptions.CultureInvariant)]
     private static partial Regex TimingWriteRegex();
 
-    [GeneratedRegex(@"\b(?:game_set_speed|game_get_speed)\s*\(|\b(?:target_fps|target_frame_time|frame_duration)\b|\bget_timer\s*\(\s*\)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:game_set_speed|game_get_speed|display_reset)\s*\(|\b(?:target_fps|target_frame_time|frame_duration)\b|\bget_timer\s*\(\s*\)", RegexOptions.CultureInvariant)]
     private static partial Regex TimingFrameLimiterRegex();
 
     [GeneratedRegex(@"^(?:var\s+now\s*=|var\s+frame_duration\s*=|now\s*=\s*get_timer\s*\(\s*\)|frame_duration\s*=\s*now\s*-\s*last_frame_time|while\s*\(\s*frame_duration\s*<\s*target_frame_time\s*\)|last_frame_time\s*=\s*(?:now|get_timer\s*\(\s*\)))", RegexOptions.CultureInvariant)]
@@ -175,6 +178,13 @@ public static partial class ModSanitizer
     [GeneratedRegex(@"\b(?:fps|fps_real|game_set_speed|instance_deactivate_all|instance_deactivate_object|instance_deactivate_region|cull_trigger)\b", RegexOptions.CultureInvariant)]
     private static partial Regex SuspiciousPerfTokenRegex();
 
+    /// <summary>Name of the empty script a mod author adds to keep the mod's HUD design by default.</summary>
+    public const string KeepUiFlag = "jamm_keep_ui";
+
+    /// <summary>Returns true when the mod contains the <see cref="KeepUiFlag"/> script.</summary>
+    public static bool AuthorKeepsHud(ModPatch patch) =>
+        patch.Changes.TryGetValue("scripts", out var scripts) && scripts.Added.Any(s => s.Name == KeepUiFlag);
+
     /// <summary>Returns true when <paramref name="patch"/> was produced by JAMM's own ModMaker (<c>obj_jamm_*</c> marker).</summary>
     public static bool IsJammMod(ModPatch patch) =>
         patch.Changes.TryGetValue("objects", out var objects)
@@ -209,15 +219,18 @@ public static partial class ModSanitizer
         return result;
     }
 
-    /// <summary>Sanitizes harmful author changes while keeping recognized benign performance edits by default.</summary>
+    /// <summary>Sanitizes harmful author changes while keeping recognized benign performance edits by default.
+    /// Without an explicit <paramref name="keepHudDesign"/> choice the mod's own <see cref="KeepUiFlag"/> decides.</summary>
     public static ModSanitizerResult Sanitize(
         ModPatch patch,
         bool keepPerformanceChanges = false,
-        bool keepHudDesign = false,
+        bool? keepHudDesign = null,
         bool keepGameplayChanges = false,
         VanillaSonarCondition? sonarCondition = null)
     {
         bool isJammMod = IsJammMod(patch);
+        bool authorKeepsHud = AuthorKeepsHud(patch);
+        bool keepHud = keepHudDesign ?? authorKeepsHud;
 
         List<SanitizedChange> removed = [];
         List<SanitizedChange> unclassified = [];
@@ -482,7 +495,7 @@ public static partial class ModSanitizer
             }
         }
 
-        // 5. Sanitize HUD/UI assets (sprites, fonts, backgrounds) unless keepHudDesign is set.
+        // 5. Sanitize HUD/UI assets (sprites, fonts, backgrounds) unless the user or the mod's flag keeps them.
         var spriteChanges = patch.Changes["sprites"];
         var fontChanges = patch.Changes["fonts"];
         var backgroundChanges = patch.Changes["backgrounds"];
@@ -490,7 +503,7 @@ public static partial class ModSanitizer
         List<AssetPatch> keptChangedFonts = [.. fontChanges.Changed];
         List<AssetPatch> keptChangedBackgrounds = [.. backgroundChanges.Changed];
 
-        if (!isJammMod && !keepHudDesign)
+        if (!isJammMod && !keepHud)
         {
             keptChangedSprites = SanitizeHudSprites(spriteChanges.Changed, keptAddedCode, keptChangedCode, removed);
             keptChangedFonts = [];
@@ -528,7 +541,7 @@ public static partial class ModSanitizer
 
         if (removed.Count == 0 && (!isJammMod ? unclassified.Count == 0 : true))
         {
-            return new(patch, new ModSanitizerReport(Version, patch.Mod.Sha256, patch.Base.Sha256, isJammMod, removed, unclassified));
+            return new(patch, new ModSanitizerReport(Version, patch.Mod.Sha256, patch.Base.Sha256, isJammMod, removed, unclassified) { AuthorKeepsHud = authorKeepsHud });
         }
 
         // 7. Filter References to drop removed helper objects/code.
@@ -549,7 +562,7 @@ public static partial class ModSanitizer
         };
 
         var sanitizedPatch = patch with { Changes = updatedChanges, References = updatedReferences };
-        var report = new ModSanitizerReport(Version, patch.Mod.Sha256, patch.Base.Sha256, isJammMod, removed, unclassified);
+        var report = new ModSanitizerReport(Version, patch.Mod.Sha256, patch.Base.Sha256, isJammMod, removed, unclassified) { AuthorKeepsHud = authorKeepsHud };
         return new(sanitizedPatch, report);
     }
 

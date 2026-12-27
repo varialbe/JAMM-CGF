@@ -42,7 +42,7 @@ public sealed class ModLibrary(ManagerStore store)
     private ModPatch SelectPatch(ManagedMod mod, ModPatch raw, ModPatch sanitized, Func<string, VanillaSonarCondition> sonar)
     {
         bool keepPerf = mod.EffectiveKeepAuthorPerformanceChanges;
-        bool keepHud = mod.KeepAuthorHudDesign;
+        bool? keepHud = mod.HudDesignChoice;
         bool keepGameplay = mod.KeepAuthorGameplayChanges;
         string metaPath = store.Path("mods", ManagerStore.Name(mod.Id), "mod.json");
         if (File.Exists(metaPath))
@@ -51,13 +51,13 @@ public sealed class ModLibrary(ManagerStore store)
             {
                 var stored = ReadMod(mod.Id);
                 keepPerf = stored.EffectiveKeepAuthorPerformanceChanges;
-                keepHud = stored.KeepAuthorHudDesign;
+                keepHud = stored.HudDesignChoice;
                 keepGameplay = stored.KeepAuthorGameplayChanges;
             }
             catch (InvalidDataException) { }
         }
-        if (!keepPerf && !keepHud && !keepGameplay) return sanitized;
-        if (keepPerf && keepHud && keepGameplay) return raw;
+        if (!keepPerf && !keepGameplay && (keepHud ?? ModSanitizer.AuthorKeepsHud(raw)) == ModSanitizer.AuthorKeepsHud(raw)) return sanitized;
+        if (keepPerf && keepHud == true && keepGameplay) return raw;
         return ModSanitizer.Sanitize(raw,
             keepPerformanceChanges: keepPerf,
             keepHudDesign: keepHud,
@@ -93,7 +93,7 @@ public sealed class ModLibrary(ManagerStore store)
     public ManagedMod SetKeepAuthorHudDesign(string query, bool keep)
     {
         var mod = Find(query);
-        var updated = mod with { KeepAuthorHudDesign = keep };
+        var updated = mod with { KeepAuthorHudDesign = keep, KeepAuthorHudDesignConfigured = true };
         store.Write(store.Path("mods", mod.Id, "mod.json"), updated);
         return updated;
     }

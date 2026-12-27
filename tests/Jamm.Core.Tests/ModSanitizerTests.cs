@@ -19,6 +19,8 @@ public sealed class ModSanitizerTests
             "var ts = 0.00003;\ndelta = delta_time;\ndelta_fixed = clamp(delta_time / 16000, 1, 50);\n",
             "var ts = 0.00003;\ndelta = room_speed / 30;\ndelta_fixed = room_speed / 30;\n");
         Assert.All(timing, h => Assert.Equal(ModSanitizer.Timing, h.Category));
+        var display = Assert.Single(ModSanitizer.ClassifyEntry("gml_Object_Girl_Create_0", "x = 1;\n", "x = 1;\ndisplay_reset(0, 1);\ngame_set_speed(60, gamespeed_fps);\n"));
+        Assert.Equal((ModSanitizer.Timing, ""), (display.Category, display.RevertedText));
 
         // 2. tick-throttle
         var throttle = ModSanitizer.ClassifyEntry(
@@ -278,6 +280,36 @@ public sealed class ModSanitizerTests
 
         library.SetKeepAuthorPerformanceChanges(added.Mod.Id, true);
         Assert.Single(library.Patch(library.Find(added.Mod.Id)).Changes["code"].Changed);
+    }
+
+    [Fact]
+    public void AuthorFlagKeepsHudDesignUntilTheUserDecidesOtherwise()
+    {
+        using var temp = new TemporaryDirectory();
+        string basePath = temp.PathFor("base.win"), modPath = temp.PathFor("mod.win");
+        void Write(string path, uint width, string speed, bool flag) => WriteSyntheticGame(path, data =>
+        {
+            AddSprite(data, "spr_wallet", width, 20, frameCount: 1);
+            AddCode(data, "gml_Object_Girl_Create_0", $"time_scalar = {speed};\n");
+            if (!flag) return;
+            AddCode(data, "gml_Script_" + ModSanitizer.KeepUiFlag, "return -1;\n");
+            data.Scripts.Add(new() { Name = data.Strings.MakeString(ModSanitizer.KeepUiFlag), Code = data.Code.ByName("gml_Script_" + ModSanitizer.KeepUiFlag) });
+        });
+        Write(basePath, 40, "0.00003", false);
+        Write(modPath, 44, "0.00006", true);
+        var store = new ManagerStore(temp.PathFor("store"));
+        store.Set("base", basePath);
+        var library = new ModLibrary(store);
+        var mod = library.Add(modPath, "Overhaul").Mod;
+        bool KeepsWallet(ManagedMod m) => library.Patch(m).Changes["sprites"].Changed.Any(s => s.Name == "spr_wallet");
+
+        Assert.True(library.SanitizerReport(mod).AuthorKeepsHud);
+        Assert.Equal(0, library.SanitizerReport(mod).RemovedHudCount);
+        Assert.True(KeepsWallet(mod));
+        // The flag covers the HUD only; other rules still apply.
+        Assert.DoesNotContain(library.Patch(mod).Changes["code"].Changed, c => c.Name == "gml_Object_Girl_Create_0");
+        Assert.False(KeepsWallet(library.SetKeepAuthorHudDesign(mod.Id, false)));
+        Assert.True(KeepsWallet(library.SetKeepAuthorHudDesign(mod.Id, true)));
     }
 
     [Fact]
