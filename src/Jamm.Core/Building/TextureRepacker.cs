@@ -59,9 +59,11 @@ internal static class TextureRepacker
         int duplicates = 0;
 
         progress?.Invoke($"Repacking {sourcePages.Length} texture pages");
+        int read = 0;
         foreach (var page in sourcePages)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            progress?.Invoke($"Reading texture pages {++read}/{sourcePages.Length}");
             var items = byPage[page];
             if (!items.Any()) continue;
             var image = page.TextureData.Image;
@@ -111,7 +113,7 @@ internal static class TextureRepacker
         }
 
         int workers = Math.Min(MaxRenderWorkers, (options ?? AnalysisOptions.Default).MaxDegreeOfParallelism);
-        Render(layouts, sourcePages, workers, cancellationToken);
+        Render(layouts, sourcePages, workers, progress, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
         foreach (var item in live)
@@ -174,8 +176,12 @@ internal static class TextureRepacker
     }
 
     private static void Render(List<Layout> layouts, UndertaleEmbeddedTexture[] sources, int workers,
-        CancellationToken cancellationToken)
+        Action<string>? progress, CancellationToken cancellationToken)
     {
+        object gate = new();
+        int finished = 0;
+        void PageDone() { lock (gate) progress?.Invoke($"Packing texture pages {++finished}/{layouts.Count}"); }
+
         // Bound decoded output memory by building batches. A dedicated page larger
         // than the budget forms its own batch.
         var renderOptions = new AnalysisOptions { MaxDegreeOfParallelism = workers };
@@ -192,6 +198,7 @@ internal static class TextureRepacker
                 if (layout.ReuseWholePage())
                 {
                     next++;
+                    PageDone();
                     continue;
                 }
                 long cost = ImageBytes(layout.Width, layout.Height);
@@ -224,6 +231,7 @@ internal static class TextureRepacker
                 var layout = batch[i];
                 layout.Texture.TextureData.Image = EncodePage(layout.Pixels!);
                 layout.Pixels = null;
+                PageDone();
             });
         }
     }

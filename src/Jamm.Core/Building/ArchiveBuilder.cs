@@ -160,6 +160,7 @@ public static class ArchiveBuilder
                 string decision = TextureRepacker.RepackForBuild(data, output, progress, cancellationToken, options);
                 plan = plan with { Decisions = [.. plan.Decisions, decision] };
             }
+            progress?.Invoke("Checking merged code");
             var expectedReferences = semantics.Expected(plan, data, generatedCode);
             var mergedCode = ArchiveVerifier.ValidateSemantics(data, expectedReferences, cancellationToken, options, plan.Assets.FirstOrDefault(a => a.Name == CatalogMerge.Create)?.Gml);
             var remapped = semantics.Remapped(patches, data, plan.AssetRenames);

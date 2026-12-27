@@ -26,8 +26,9 @@ public sealed class WorkshopViewTests
     private static void Settle(Window window) { for (int i = 0; i < 4; i++) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); } }
     private static void Shot(Window window, string name)
     {
+        Settle(window);
         if (Environment.GetEnvironmentVariable("JAMM_SCREENSHOTS") is not { Length: > 0 } folder) return;
-        Settle(window); using var bitmap = window.CaptureRenderedFrame()!; bitmap.Save(Path.Combine(folder, name + ".png"));
+        using var bitmap = window.CaptureRenderedFrame()!; bitmap.Save(Path.Combine(folder, name + ".png"));
     }
     private static Button Find(Visual root, string text) => root.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Content, text) && b.IsEffectivelyVisible);
     private static Point Center(Control control, Window window) => control.TranslatePoint(new(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;

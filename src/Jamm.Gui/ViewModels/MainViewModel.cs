@@ -96,6 +96,7 @@ public sealed partial class MainViewModel : ObservableObject
     internal void ReportProcessingStep(string message) => Message(message);
     internal void UpdateOperation(string message)
     {
+        if (build is { } whole) { whole.Report(message, Now); ShowBuild(); return; }
         var count = System.Text.RegularExpressions.Regex.Match(message, @"(\d[\d,]*)/(\d[\d,]*)");
         OperationIndeterminate = !count.Success;
         OperationProgress = count.Success && double.TryParse(count.Groups[2].Value.Replace(",", ""), out double total) && total > 0
@@ -178,7 +179,7 @@ public sealed partial class MainViewModel : ObservableObject
         Message("Updates installed and verified. Use update --rollback to undo.");
     });
     /// <summary>Persisted expert-mode preference.</summary>
-    public bool AdvancedMode { get => Config.AdvancedMode; set { if (IsBusy) return; store.Set("advancedMode", value.ToString()); OnPropertyChanged(); OnPropertyChanged(nameof(ShowBuiltinHeader)); } }
+    public bool AdvancedMode { get => Config.AdvancedMode; set { if (IsBusy) return; store.Set("advancedMode", value.ToString()); OnPropertyChanged(); OnPropertyChanged(nameof(ShowStep)); OnPropertyChanged(nameof(ShowBuiltinHeader)); } }
     /// <summary>Displays operation errors in the desktop shell as well as the status line.</summary>
     public event Action<string>? Error;
     internal void ReportError(string text)
@@ -653,7 +654,7 @@ public sealed partial class MainViewModel : ObservableObject
         finally { RefreshConflictChoices(); }
     }, false);
     /// <summary>Builds and verifies before asking for a concrete installation confirmation.</summary>
-    public Task InstallAsync(Func<string, Task<bool>> confirm) => RunAsync("Preparing installation", async (token, progress) => await InstallInternalAsync(confirm, token, progress));
+    public Task InstallAsync(Func<string, Task<bool>> confirm) => RunAsync("Preparing installation", (token, progress) => WithBuildProgressAsync(() => InstallInternalAsync(confirm, token, progress)));
     private async Task InstallInternalAsync(Func<string, Task<bool>> confirm, CancellationToken token, IProgress<string> progress)
     {
         var installer = new ProfileInstaller(store);
@@ -669,6 +670,7 @@ public sealed partial class MainViewModel : ObservableObject
             if (prepared.Config.ConfirmedInstallDirectory != prepared.Config.GameDir && !await confirm($"Replace:\n{gameFile}\n\nVerified original backups:\n{gameFile}.cgfmm-original\n{Path.Combine(store.Root, "backups", prepared.BaseSha256 + ".win")}\n\nInstall verified profile '{prepared.Profile.Name}'?")) { Message("Installation declined. The game was not replaced."); return; }
             token.ThrowIfCancellationRequested();
             cancellable = false; NotifyButtons();
+            Message(BuildProgress.Installing);
             await Task.Run(() => installer.Install(prepared, retainIndependentBase: true));
             store.Set("confirmedInstallDirectory", prepared.Config.GameDir!);
             foreach (string warning in prepared.Build.Verification!.Warnings) Message(warning);
@@ -684,7 +686,7 @@ public sealed partial class MainViewModel : ObservableObject
         await ApplyPendingAsync(progress);
         if (Order.Any(m => m.Enabled))
         {
-            await InstallInternalAsync(confirm, token, progress);
+            await WithBuildProgressAsync(() => InstallInternalAsync(confirm, token, progress));
             if (!await Task.Run(() => new ProfileInstaller(store).IsInstalled(SelectedProfile))) return;
         }
         else
