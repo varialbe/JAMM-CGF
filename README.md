@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/jamm-logo-dark.svg">
+  <img src="docs/images/jamm-logo-light.svg" alt="JAMM" height="84">
+</picture>
+
 # JAMM-CGF
 
 Combine Cat Goes Fishing mods into one verified `data.win`, review conflicts,

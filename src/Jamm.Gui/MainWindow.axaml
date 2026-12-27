@@ -1,5 +1,5 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Jamm.Gui.MainWindow" xmlns:local="using:Jamm.Gui"
-        Title="JAMM · Cat Goes Fishing Mod Manager" Width="1200" Height="800" MinWidth="960" MinHeight="560" WindowStartupLocation="CenterScreen" Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
+        Title="JAMM · Cat Goes Fishing Mod Manager" Icon="avares://cgfmm-gui/Assets/jamm.png" Width="1200" Height="800" MinWidth="960" MinHeight="560" WindowStartupLocation="CenterScreen" Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
   <Window.Styles>
     <Style Selector="ListBox.modRows > ListBoxItem">
       <Setter Property="KeyboardNavigation.TabNavigation" Value="Continue"/>
@@ -12,7 +12,7 @@
   </Window.Styles>
   <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="24" RowSpacing="16">
     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-      <StackPanel Spacing="3"><CheckBox Content="Advanced mode" IsChecked="{Binding AdvancedMode, Mode=TwoWay}" IsEnabled="{Binding CanEdit}"/><TextBlock Text="JAMM" FontSize="30" FontWeight="Bold"/><TextBlock Classes="muted" Text="Cat Goes Fishing · Your mods, together."/></StackPanel>
+      <StackPanel Spacing="3"><CheckBox Content="Advanced mode" IsChecked="{Binding AdvancedMode, Mode=TwoWay}" IsEnabled="{Binding CanEdit}"/><StackPanel Orientation="Horizontal" Spacing="12"><Image Source="avares://cgfmm-gui/Assets/jamm.png" Width="44" Height="44"/><TextBlock Text="JAMM" FontSize="30" FontWeight="Bold" VerticalAlignment="Center"/></StackPanel><TextBlock Classes="muted" Text="Cat Goes Fishing · Your mods, together."/></StackPanel>
       <Panel Grid.Column="1" IsVisible="{Binding #ManagerTab.IsSelected}" VerticalAlignment="Center">
         <Border Classes="card" IsVisible="{Binding HasBuiltins}" Padding="8">
           <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="10">
@@ -301,8 +301,8 @@
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
         <Button Click="PullUpdatesClick" IsEnabled="{Binding CanUpdate}" ToolTip.Tip="Check, download and install catalog updates"><StackPanel Orientation="Horizontal" Spacing="5"><TextBlock Text="Pull &amp; install updates"/><Border Background="#DC2626" CornerRadius="8" Padding="5,1" IsVisible="{Binding HasUpdates}"><TextBlock Text="{Binding UpdateBadge}" Foreground="White" FontSize="11"/></Border></StackPanel></Button>
         <Button IsVisible="{Binding AdvancedMode}" Content="Check" Click="CheckClick" IsEnabled="{Binding CanCheck}"/>
-        <Button IsVisible="{Binding AdvancedMode}" Content="Install" Click="InstallClick" IsEnabled="{Binding CanInstall}" Background="#2563EB" Foreground="White"/>
-        <Button Content="Undo changes" Click="UndoChangesClick" IsEnabled="{Binding CanUndo}"/><Button Content="Play" Background="#2563EB" Foreground="White" Click="PlayClick" IsEnabled="{Binding CanPlay}"/>
+        <Button IsVisible="{Binding AdvancedMode}" Content="Install" Click="InstallClick" IsEnabled="{Binding CanInstall}" Background="#E0245A" Foreground="White"/>
+        <Button Content="Undo changes" Click="UndoChangesClick" IsEnabled="{Binding CanUndo}"/><Button Content="Play" Background="#E0245A" Foreground="White" Click="PlayClick" IsEnabled="{Binding CanPlay}"/>
         <Button IsVisible="{Binding AdvancedMode}" Content="Restore original" Click="RestoreClick" IsEnabled="{Binding CanRestore}"/>
         <Button Content="Cancel" Click="CancelClick" IsVisible="{Binding IsBusy}" IsEnabled="{Binding CanCancel}"/>
       </StackPanel>
@@ -374,7 +374,7 @@
                   <Button Content="Cancel setup" Click="CancelSetupClick" Margin="0,0,8,4"/>
                 </WrapPanel>
                 <WrapPanel IsVisible="{Binding IsSetupExtras}">
-                  <Button Content="Done" Click="FinishSetupClick" Margin="0,0,8,4" Background="#2563EB" Foreground="White" IsEnabled="{Binding CanEdit}"/>
+                  <Button Content="Done" Click="FinishSetupClick" Margin="0,0,8,4" Background="#E0245A" Foreground="White" IsEnabled="{Binding CanEdit}"/>
                   <Button Content="Skip" Click="SkipSetupClick" Margin="0,0,8,4" IsEnabled="{Binding CanEdit}"/>
                   <Button Content="← Back to game folder" Click="BackToGameSetupClick" Margin="0,0,8,4" IsEnabled="{Binding CanEdit}"/>
                 </WrapPanel>

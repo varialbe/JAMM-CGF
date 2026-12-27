@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="24" fill="#122d45"/>
-  <path d="M28 38h50v39a22 22 0 0 1-44 0h13a9 9 0 0 0 18 0V51H28z" fill="#6ee7ce"/>
-  <path d="m84 76 21-14v32z" fill="#f7bd61"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#ff3366"/><g transform="translate(14 13.500) scale(.79)"><path fill="#fff" d="M22 17c0-5.500 6-8 10-4.300L48.500 28q15.500-4 31 0L96 12.700c4-3.700 10-1.200 10 4.300v43c0 24.500-18 41-42 41S22 84.500 22 60z"/><ellipse cx="46" cy="52" rx="5.500" ry="7.500" fill="#1c0a12"/><ellipse cx="82" cy="52" rx="5.500" ry="7.500" fill="#1c0a12"/><path fill="#1c0a12" d="M58.500 62h11c1.800 0 2.500 1.800 1.400 3l-5.300 5.200c-.9.9-2.300.9-3.200 0L57.100 65c-1.100-1.200-.4-3 1.400-3z"/><path fill="#1c0a12" stroke="#ff3366" stroke-width="7" stroke-linejoin="round" paint-order="stroke" d="M17 92c9-14 23-19 36-19 13 0 23 5.500 30 12.500l17-12c2.200-1.500 5 .5 4.100 3L99.500 92l4.600 15.500c.9 2.500-1.900 4.500-4.100 3l-17-12c-7 7-17 12.500-30 12.500-13 0-27-5-36-19z"/><circle cx="35" cy="89" r="3.600" fill="#ff3366"/><path fill="none" stroke="#ff3366" stroke-width="3.500" stroke-linecap="round" d="M50 83q5 9 0 18"/></g></svg>
