@@ -11,8 +11,8 @@ public sealed class BenchValueScenesTests
     public void HarborValuesCompilesAndCallsRealEventsAndScripts()
     {
         using var data = CreateSyntheticGame(
-            ["SaveManager", "GameModeMenu", "Girl", "Rod", "Lure", "Fish", "Analytics", "UpgradeData", "CatalogData", "Fez", "jmk_harbor_town_object_harbor"],
-            ["jmk_harbor_town_script_command", "jmk_harbor_town_script_research", "jmk_harbor_town_script_save", "fish_appraise", "fish_respawn", "get_index_for_object"],
+            ["SaveManager", "GameModeMenu", "Girl", "Rod", "Lure", "Fish", "Analytics", "UpgradeData", "CatalogData", "GearData", "Fez", "jmk_harbor_town_object_harbor"],
+            ["jmk_harbor_town_script_command", "jmk_harbor_town_script_research", "jmk_harbor_town_script_save", "fish_appraise", "fish_respawn", "get_index_for_object", "gear_equip", "gear_destroy"],
             placeObject: "jmk_harbor_town_object_harbor");
 
         using var output = RunScene(data, "harbor-values");
@@ -31,7 +31,12 @@ public sealed class BenchValueScenesTests
         Assert.Contains("110000000", step);
         Assert.Contains("ABGroup[1] = 1", step);
         Assert.Contains("hv_wait_frames < 60", step);
-        Assert.Contains("ev_user5", step);
+        Assert.Contains("GearData.n_gear", step);
+        Assert.Contains("GearData.gear[gi] ==", step);
+        Assert.Contains("hv_fez.gear_id = hv_fez_id", step);
+        Assert.Contains("gear_equip()", step);
+        Assert.Contains("gear_destroy()", step);
+        Assert.Contains("array_height_2d(CatalogData.pop)", step);
         Assert.Contains("ev_user4", step);
         Assert.Contains("ev_user3", step);
         Assert.Contains("show_error(", step);
@@ -58,14 +63,14 @@ public sealed class BenchValueScenesTests
     public void HarborValuesRejectsMissingOrUnplacedHarborTown()
     {
         using var missing = CreateSyntheticGame(
-            ["SaveManager", "Girl", "Rod", "Lure", "Fish", "Analytics", "UpgradeData", "CatalogData", "Fez"],
-            ["fish_appraise", "fish_respawn", "get_index_for_object"],
+            ["SaveManager", "Girl", "Rod", "Lure", "Fish", "Analytics", "UpgradeData", "CatalogData", "GearData", "Fez"],
+            ["fish_appraise", "fish_respawn", "get_index_for_object", "gear_equip", "gear_destroy"],
             placeObject: null);
         Assert.Throws<InvalidDataException>(() => HarborValuesScene.Apply(missing));
 
         using var unplaced = CreateSyntheticGame(
-            ["SaveManager", "Girl", "Rod", "Lure", "Fish", "Analytics", "UpgradeData", "CatalogData", "Fez", "jmk_harbor_town_object_harbor"],
-            ["jmk_harbor_town_script_command", "jmk_harbor_town_script_research", "jmk_harbor_town_script_save", "fish_appraise", "fish_respawn", "get_index_for_object"],
+            ["SaveManager", "Girl", "Rod", "Lure", "Fish", "Analytics", "UpgradeData", "CatalogData", "GearData", "Fez", "jmk_harbor_town_object_harbor"],
+            ["jmk_harbor_town_script_command", "jmk_harbor_town_script_research", "jmk_harbor_town_script_save", "fish_appraise", "fish_respawn", "get_index_for_object", "gear_equip", "gear_destroy"],
             placeObject: null);
         Assert.Throws<InvalidDataException>(() => HarborValuesScene.Apply(unplaced));
     }

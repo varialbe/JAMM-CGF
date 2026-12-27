@@ -14,7 +14,7 @@ internal static class HarborValuesScene
 
     private static readonly string[] RequiredObjects =
     [
-        Controller, "Girl", "Rod", "Lure", "Fish", "SaveManager", "Analytics", "UpgradeData", "CatalogData", "Fez"
+        Controller, "Girl", "Rod", "Lure", "Fish", "SaveManager", "Analytics", "UpgradeData", "CatalogData", "GearData", "Fez"
     ];
 
     private static readonly string[] RequiredScripts =
@@ -24,7 +24,9 @@ internal static class HarborValuesScene
         "jmk_harbor_town_script_save",
         "fish_appraise",
         "fish_respawn",
-        "get_index_for_object"
+        "get_index_for_object",
+        "gear_equip",
+        "gear_destroy"
     ];
 
     internal static bool Requested(string[] args)
@@ -65,6 +67,7 @@ internal static class HarborValuesScene
             hv_fish_count = 0;
             hv_sale_fish = noone;
             hv_fez = noone;
+            hv_fez_id = -1;
             hv_rod_id = -1;
             hv_orig_base = 0;
             hv_orig_life = 3;
@@ -132,7 +135,7 @@ internal static class HarborValuesScene
             }
             if (!instance_exists(SaveManager) || !SaveManager.loaded) exit;
             if (!instance_exists(Girl) || !instance_exists(Rod) || !instance_exists(Lure)) exit;
-            if (!instance_exists(Analytics) || !instance_exists(UpgradeData) || !instance_exists(CatalogData)) exit;
+            if (!instance_exists(Analytics) || !instance_exists(UpgradeData) || !instance_exists(CatalogData) || !instance_exists(GearData)) exit;
             var harbor = instance_find({{Controller}}, 0);
             if (!instance_exists(harbor)) exit;
 
@@ -153,13 +156,30 @@ internal static class HarborValuesScene
                 hv_wait_frames += 1;
                 if (hv_wait_frames < 3) exit;
 
-                if (instance_exists(hv_fez))
+                hv_fez_id = -1;
+                for (var gi = 0; gi < GearData.n_gear; gi += 1)
                 {
-                    if (variable_instance_exists(hv_fez.id, "gear_background") && instance_exists(hv_fez.gear_background))
-                        with (hv_fez.gear_background) instance_destroy();
-                    with (hv_fez) instance_destroy();
-                    hv_fez = noone;
+                    if (GearData.gear[gi] == Fez)
+                    {
+                        hv_fez_id = gi;
+                        break;
+                    }
                 }
+                if (hv_fez_id < 0)
+                {
+                    hv_done = true;
+                    show_error("Harbor values bench could not find Fez in GearData.", true);
+                    game_end();
+                    exit;
+                }
+
+                if (Girl.gear > 0)
+                {
+                    var hv_dollars_before = Girl.dollars;
+                    gear_destroy();
+                    Girl.dollars = hv_dollars_before;
+                }
+                hv_fez = noone;
                 Girl.gear = -1;
                 Girl.gear_id = -1;
                 with (Girl) event_perform(ev_other, ev_user0);
@@ -178,6 +198,10 @@ internal static class HarborValuesScene
                     if (!variable_instance_exists(id, "size")) continue;
                     if (other.hv_fish_count == 0)
                     {
+                        if (!variable_instance_exists(id, "hollow")) continue;
+                        if (!variable_instance_exists(id, "start_x")) continue;
+                        if (!variable_instance_exists(id, "MAX_STAMINA")) continue;
+                        if (!variable_instance_exists(id, "old_depth")) continue;
                         other.hv_fish_ids[0] = id;
                         other.hv_sale_fish = id;
                         other.hv_fish_count = 1;
@@ -251,13 +275,11 @@ internal static class HarborValuesScene
                 with (Analytics) event_perform(ev_other, ev_user1);
                 hv_lure_base0 = Lure.lunge_scale;
 
-                // Equip Fez the way the game does: state = 2, Gear user event 5, Girl user event 0, Rod user event 0.
+                // Equip Fez the way the game does: set gear_id from GearData, then call gear_equip().
+                var hv_dollars_before = Girl.dollars;
                 hv_fez = instance_create(Girl.x, Girl.y, Fez);
-                hv_fez.state = 2;
-                Girl.gear = hv_fez;
-                with (Girl.gear) event_perform(ev_other, ev_user5);
-                with (Girl) event_perform(ev_other, ev_user0);
-                with (Rod) event_perform(ev_other, ev_user0);
+                hv_fez.gear_id = hv_fez_id;
+                with (hv_fez) gear_equip();
                 for (var i = 0; i < hv_fish_count; i += 1)
                     hv_hat0[i] = hv_fish_ids[i].base_lunge_mod;
 
@@ -286,14 +308,9 @@ internal static class HarborValuesScene
                 hv_row_ok = (other_max_diff <= 0.0001);
                 event_user(0);
 
-                if (variable_instance_exists(hv_fez.id, "gear_background") && instance_exists(hv_fez.gear_background))
-                    with (hv_fez.gear_background) instance_destroy();
-                with (hv_fez) instance_destroy();
+                gear_destroy();
                 hv_fez = noone;
-                Girl.gear = -1;
-                Girl.gear_id = -1;
-                with (Girl) event_perform(ev_other, ev_user0);
-                with (Rod) event_perform(ev_other, ev_user0);
+                Girl.dollars = hv_dollars_before;
 
                 var rm_worst = 0;
                 var rm_max_diff = -1;
@@ -350,12 +367,10 @@ internal static class HarborValuesScene
 
                 hv_r1000_nohat0 = hv_fish_ids[0].base_lunge_mod;
 
+                var hv_dollars_before = Girl.dollars;
                 hv_fez = instance_create(Girl.x, Girl.y, Fez);
-                hv_fez.state = 2;
-                Girl.gear = hv_fez;
-                with (Girl.gear) event_perform(ev_other, ev_user5);
-                with (Girl) event_perform(ev_other, ev_user0);
-                with (Rod) event_perform(ev_other, ev_user0);
+                hv_fez.gear_id = hv_fez_id;
+                with (hv_fez) gear_equip();
 
                 var hat1000_expected = hv_hat0[0] * (1 + hv_bite_bonus);
                 hv_row_check = "r1000_hat_change";
@@ -386,14 +401,9 @@ internal static class HarborValuesScene
                 hv_row_ok = (rep_max_diff <= 0.0001);
                 event_user(0);
 
-                if (variable_instance_exists(hv_fez.id, "gear_background") && instance_exists(hv_fez.gear_background))
-                    with (hv_fez.gear_background) instance_destroy();
-                with (hv_fez) instance_destroy();
+                gear_destroy();
                 hv_fez = noone;
-                Girl.gear = -1;
-                Girl.gear_id = -1;
-                with (Girl) event_perform(ev_other, ev_user0);
-                with (Rod) event_perform(ev_other, ev_user0);
+                Girl.dollars = hv_dollars_before;
 
                 hv_phase = 3;
                 exit;
@@ -415,7 +425,8 @@ internal static class HarborValuesScene
                 CatalogData.max_pop_loaded = 1;
                 var cat_ii = hv_sale_fish.size;
                 var cat_jj = get_index_for_object(hv_sale_fish.object_id);
-                if (cat_jj >= 0 && cat_jj < array_length_2d(CatalogData.pop, cat_ii))
+                if (cat_ii >= 0 && cat_ii < array_height_2d(CatalogData.pop)
+                    && cat_jj >= 0 && cat_jj < array_length_2d(CatalogData.pop, cat_ii))
                 {
                     if (CatalogData.pop[cat_ii, cat_jj] <= instance_number(hv_sale_fish.object_id))
                         CatalogData.pop[cat_ii, cat_jj] = instance_number(hv_sale_fish.object_id) + 2;
@@ -509,6 +520,12 @@ internal static class HarborValuesScene
                 hv_wait_frames += 1;
                 if (hv_wait_frames < 2) exit;
 
+                if (Girl.gear > 0)
+                {
+                    var hv_dollars_before = Girl.dollars;
+                    gear_destroy();
+                    Girl.dollars = hv_dollars_before;
+                }
                 Girl.gear = -1;
                 Girl.gear_id = -1;
                 hv_pre_level = harbor.harbor_level[3];
